@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ಮ್ಯೂಚುಯಲ್ ಫಂಡ್ - Analysis">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="mfa.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2510,7 +2510,7 @@ function render(force){
   const today=C.todayStr(),v=$('#view');
   $('#asof').textContent=fmtDate(today);
   $$('.tab').forEach(t=>{if(t.dataset.tab===UI.tab&&!UI.fund)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');});
-  let title='SIP tracker',html;
+  let title='ಮ್ಯೂಚುಯಲ್ ಫಂಡ್ - Analysis',html;
   if(!loaded){html=splash();}
   else if(UI.fund&&find(UI.fund)){html=fundView(UI.fund,today);title=find(UI.fund).name;}
   else{
