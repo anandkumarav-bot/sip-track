@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ಮ್ಯೂಚುಯಲ್ ಫಂಡ್ - Analysis">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="mfa.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -115,6 +115,10 @@ svg.rc text{font:10.5px var(--font);fill:var(--muted);font-variant-numeric:tabul
 .sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
 .sheet h3{margin:0 0 2px;font-size:17px}
 .acts{display:flex;gap:8px;margin-top:16px}.acts .btn{flex:1}
+#updBar{position:fixed;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;z-index:40;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:14px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+#updBar span{flex:1 1 140px}
+#updBar .btn{padding:7px 12px;min-height:0;font-size:13px}
+#updBar .btn.ghost{color:var(--bg);border-color:rgba(255,255,255,.4)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
 #toast.on{opacity:1}
 details{border-bottom:1px solid var(--line);padding:10px 0}
@@ -1017,7 +1021,7 @@ const Store={
   q(id,fn){const p=(this.chains[id]||Promise.resolve()).catch(()=>{}).then(fn);this.chains[id]=p;return p;},
   saveLocal(){if(Demo.on)return;try{localStorage.setItem('sip.v2',JSON.stringify({funds:S.funds,navs:S.navs,xirr:S.xirr}));}catch(e){}},
   loadLocal(){try{const r=localStorage.getItem('sip.v2');if(r){const d=JSON.parse(r);return{funds:d.funds||[],navs:d.navs||{},xirr:d.xirr||{}};}}catch(e){}return emptyS();},
-  fundDoc(f){return JSON.parse(JSON.stringify({type:'fund',id:f.id,name:f.name,exitDays:f.exitDays==null?0:f.exitDays,sipAmount:f.sipAmount==null?null:f.sipAmount,created:f.created||0,lots:f.lots||[]}));},
+  fundDoc(f){return JSON.parse(JSON.stringify({type:'fund',id:f.id,name:f.name,exitDays:f.exitDays==null?0:f.exitDays,sipAmount:f.sipAmount==null?null:f.sipAmount,created:f.created||0,lots:f.lots||[],amfi:f.amfi&&f.amfi.code?{code:String(f.amfi.code),name:String(f.amfi.name||'')}:null}));},
   yearDoc(navs,xirr,fid,year){
     const v={},x={},nm=navs[fid]||{},xm=xirr[fid]||{};
     for(const k in nm)if(k.slice(0,4)===String(year))v[k]=nm[k];
@@ -1062,7 +1066,7 @@ function fromDocs(docs){
   docs.forEach(d=>{
     const x=d.data();if(!x)return;
     const c=JSON.parse(JSON.stringify(x));
-    if(c.type==='fund'){funds.push({id:c.id||d.id,name:c.name||'Fund',exitDays:c.exitDays==null?0:c.exitDays,sipAmount:c.sipAmount==null?null:c.sipAmount,created:c.created||0,lots:Array.isArray(c.lots)?c.lots:[]});}
+    if(c.type==='fund'){funds.push({id:c.id||d.id,name:c.name||'Fund',exitDays:c.exitDays==null?0:c.exitDays,sipAmount:c.sipAmount==null?null:c.sipAmount,created:c.created||0,lots:Array.isArray(c.lots)?c.lots:[],amfi:c.amfi&&c.amfi.code?{code:String(c.amfi.code),name:String(c.amfi.name||'')}:null});}
     else if(c.type==='sync'){sync={lastRun:c.lastRun||null,summary:c.summary||''};}
     else if(c.type==='nav'&&c.fundId){
       const m=navs[c.fundId]||(navs[c.fundId]={});for(const k in(c.v||{}))if(c.v[k]>0)m[k]=c.v[k];
@@ -1202,7 +1206,7 @@ function rcIdx(svg,ev){
 }
 
 /* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
-const APP_VER='1.2',APP_VER_DATE='26 Dec 2026';
+const APP_VER='1.5',APP_VER_DATE='29 Dec 2026';
 const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
 const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
 function futS(){
@@ -2098,7 +2102,7 @@ function dailyView(today){
   if(!find(UI.dFund))UI.dFund=S.funds[0].id;
   const f=find(UI.dFund),nm=S.navs[f.id]||{},xm=S.xirr[f.id]||{};
   const done=S.funds.filter(g=>(S.navs[g.id]||{})[date]!=null).length;
-  let h='<p class="muted lead">Fund ಆರಿಸಿ, ಇಂದಿನ <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.</p>'+syncLine();
+  let h='<p class="muted lead">Fund ಆರಿಸಿ, ಇಂದಿನ <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.</p>'+syncLine()+amfiCard();
   if(UI.saved)h+='<div class="notice">'+UI.saved+'</div>';
   h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+(date===today?'ಇಂದು':fmtDate(date))+' ಹಾಕಿದ್ದು '+done+'/'+S.funds.length+'</span></div>';
   h+='<div class="dfrow"><div><label class="f" for="dDate">Date</label><input type="date" id="dDate" value="'+date+'" max="'+today+'"></div><div><label class="f" for="dFund">Fund · ಆಯ್ಕೆ</label><select id="dFund">'+fundOptions(f.id,g=>(S.navs[g.id]||{})[date]!=null)+'</select></div></div>';
@@ -2399,6 +2403,7 @@ function moreView(today){
   h+=helpHTML();
   h+='<div class="sec"><h2>Danger zone</h2></div><button class="btn danger block" data-act="resetAll">ಎಲ್ಲ ಡೇಟಾ ಅಳಿಸಿ</button>';
   h+='<p class="muted" style="text-align:center;font-size:12px;margin:18px 0 4px">ಮ್ಯೂಚುಯಲ್ ಫಂಡ್ - Analysis · ಆವೃತ್ತಿ <b>'+APP_VER+'</b> ('+APP_VER_DATE+')</p>';
+  if(updEnabled())h+='<div style="text-align:center;margin-bottom:10px"><button class="btn ghost" data-act="updNow">ಹೊಸ ಆವೃತ್ತಿ ಹುಡುಕಿ</button><div class="muted" style="font-size:12px;margin-top:6px">ಹೊಸ ಆವೃತ್ತಿ GitHub ಗೆ ಹಾಕಿದರೆ app ತೆರೆದಾಗ ತಾನಾಗಿ ನವೀಕರಣವಾಗುತ್ತದೆ.</div></div>';
   return h;
 }
 
@@ -2574,14 +2579,223 @@ function navEditSheet(fid,date){
   };
   $('#eDel',s).onclick=()=>{closeSheet();confirmSheet('ಅಳಿಸಬೇಕೇ?',fmtDate(date)+' ರ NAV ಮತ್ತು XIRR','ಅಳಿಸಿ',()=>{delete S.navs[fid][date];if(S.xirr[fid])delete S.xirr[fid][date];persist(()=>Store.rewriteYear(fid,date));render(true);toast('ಅಳಿಸಲಾಯಿತು');});};
 }
+/* ---------- AMFI NAV auto-update ----------
+   AMFI's own daily NAV file is plain text and may not be readable straight from a web page, so this uses api.mfapi.in, a free public service that republishes AMFI's NAV data.
+   Only the AMFI scheme code goes out (never amounts or units). Fills only DATES THAT ARE MISSING - NAVs you typed are never changed. XIRR is left to the app. */
+const AMFI={base:'https://api.mfapi.in',busy:false,res:null,tryKey:'mfa_amfi_try',resKey:'mfa_amfi_res',gap:60*60*1000,gapOnline:2*60*1000};
+try{AMFI.res=JSON.parse(localStorage.getItem(AMFI.resKey)||'null');}catch(e){}
+const amfiLinked=()=>S.funds.filter(f=>f.amfi&&f.amfi.code);
+const pad2=n=>String(n).padStart(2,'0');
+const isoOf=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+function amfiIso(s){const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(String(s||'').trim());return m?m[3]+'-'+m[2]+'-'+m[1]:null;}
+async function amfiGet(path){
+  const ac=typeof AbortController==='function'?new AbortController():null,t=setTimeout(()=>{if(ac)ac.abort();},25000);
+  try{
+    const r=await fetch(AMFI.base+path,{signal:ac?ac.signal:undefined,cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return await r.json();
+  }catch(e){
+    if(e&&e.name==='AbortError')throw new Error('ತುಂಬಾ ತಡವಾಯಿತು (timeout)');
+    if(e instanceof TypeError)throw new Error('ಸಂಪರ್ಕ ಆಗಲಿಲ್ಲ ('+(e.message||'network')+')');
+    throw e;
+  }finally{clearTimeout(t);}
+}
+function amfiRows(j,from,to){
+  if(!j||!Array.isArray(j.data))throw new Error('ಸೇವೆಯ ಉತ್ತರ ನಿರೀಕ್ಷಿತ ರೂಪದಲ್ಲಿಲ್ಲ');
+  const out=[];
+  j.data.forEach(x=>{const d=amfiIso(x&&x.date),v=parseFloat(x&&x.nav);if(d&&d>=from&&d<=to&&v>0)out.push([d,v]);});
+  return out;
+}
+async function amfiHistory(code,from,to){
+  try{return amfiRows(await amfiGet('/mf/'+encodeURIComponent(code)+'?startDate='+from+'&endDate='+to),from,to);}
+  catch(e){
+    if(/ಸಂಪರ್ಕ|timeout/.test(String(e&&e.message)))throw e;
+    return amfiRows(await amfiGet('/mf/'+encodeURIComponent(code)),from,to);
+  }
+}
+function amfiFrom(f){
+  const last=C.lastKey(S.navs[f.id]||{});
+  if(last){const d=new Date(last+'T00:00:00');d.setDate(d.getDate()+1);return isoOf(d);}
+  const ld=(f.lots||[]).map(l=>l.date).sort()[0];
+  if(ld)return ld;
+  const d=new Date();d.setDate(d.getDate()-30);return isoOf(d);
+}
+function amfiFromFill(f){
+  const ds=(f.lots||[]).map(l=>l.date);const nk=Object.keys(S.navs[f.id]||{}).sort()[0];if(nk)ds.push(nk);
+  ds.sort();return ds[0]||amfiFrom(f);
+}
+async function amfiFund(f,today,S0,fill){
+  const from=fill?amfiFromFill(f):amfiFrom(f);
+  if(from>today)return{added:0,last:C.lastKey(S.navs[f.id]||{})};
+  const rows=await amfiHistory(f.amfi.code,from,today);
+  if(S!==S0)return{added:0,last:null};
+  const nm=S.navs[f.id]||(S.navs[f.id]={});let added=0,last=null;
+  rows.sort((a,b)=>a[0]<b[0]?-1:1).forEach(r=>{
+    if(nm[r[0]]==null){nm[r[0]]=r[1];added++;if(Store.mode!=='local')persist(()=>Store.setNav(f.id,r[0],r[1],null));}
+    if(!last||r[0]>last)last=r[0];
+  });
+  return{added,last:last||C.lastKey(nm)};
+}
+async function amfiRun(manual,fill){
+  if(AMFI.busy){if(manual){AMFI.queue=AMFI.queue||{fill:false};if(fill)AMFI.queue.fill=true;toast('ಈಗಾಗಲೇ NAV ತರಿಸುತ್ತಿದೆ, ಮುಗಿದ ಮೇಲೆ ಮತ್ತೆ ಪರಿಶೀಲಿಸುತ್ತೇನೆ…');}return;}
+  if(Demo.on){if(manual)toast('Demo ನಲ್ಲಿ NAV ತರಿಸಲಾಗುವುದಿಲ್ಲ');return;}
+  const fs=amfiLinked();
+  if(!fs.length){if(manual){toast('ಮೊದಲು funds ಅನ್ನು AMFI ಗೆ ಜೋಡಿಸಿ');amfiSetupSheet();}return;}
+  if(navigator.onLine===false){if(manual)toast('Internet ಇಲ್ಲ');return;}
+  AMFI.busy=true;amfiPaint();
+  try{localStorage.setItem(AMFI.tryKey,String(Date.now()));}catch(e){}
+  const today=C.todayStr(),S0=S;let added=0,ok=0,newest=null;const errs=[];
+  for(const f of fs){
+    try{const r=await amfiFund(f,today,S0,fill);added+=r.added;ok++;if(r.last&&(!newest||r.last>newest))newest=r.last;}
+    catch(e){errs.push(f.name+': '+(e&&e.message?e.message:e));}
+  }
+  if(added&&Store.mode==='local'&&S===S0)Store.saveLocal();
+  AMFI.busy=false;
+  AMFI.res={t:Date.now(),added:added,ok:ok,total:fs.length,newest:newest,err:errs.slice(0,3)};
+  try{localStorage.setItem(AMFI.resKey,JSON.stringify(AMFI.res));}catch(e){}
+  if(manual||added)toast(added?'✓ '+added+' ಹೊಸ NAV ಬಂತು':(errs.length?'ಸಮಸ್ಯೆ ಆಯ್ತು — ವಿವರ ಕೆಳಗೆ ನೋಡಿ':'ಎಲ್ಲ NAV ಈಗಾಗಲೇ ಇವೆ'));
+  const ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if(added&&!typing&&!$('#layer').innerHTML)render(false);else amfiPaint();
+  if(AMFI.queue){const q=AMFI.queue;AMFI.queue=null;amfiRun(true,q.fill);}
+}
+function amfiAuto(back){
+  if(!loaded||Demo.on||AMFI.busy||!amfiLinked().length||navigator.onLine===false)return;
+  let t=0;try{t=+localStorage.getItem(AMFI.tryKey)||0;}catch(e){}
+  if(Date.now()-t<(back?AMFI.gapOnline:AMFI.gap))return;
+  amfiRun(false);
+}
+window.addEventListener('online',()=>{setTimeout(()=>amfiAuto(true),1200);});
+setInterval(()=>{if(!document.hidden)amfiAuto();},20*60*1000);
+function amfiInner(){
+  const n=amfiLinked().length,tot=S.funds.length,r=AMFI.res;
+  if(!n)return'🔗 <b>AMFI ನಿಂದ NAV ತಾನಾಗಿ</b> ತರಿಸಲು ಒಮ್ಮೆ ಪ್ರತಿ fund ಅನ್ನು ಜೋಡಿಸಿ.<div class="acts" style="margin-top:8px"><button class="btn" data-act="amfiSetup">ಜೋಡಿಸಿ</button></div>';
+  let h='🔄 <b>AMFI NAV</b> · '+n+'/'+tot+' funds ಜೋಡಣೆ';
+  if(AMFI.busy)h+='<br>ತರಿಸುತ್ತಿದೆ…';
+  else if(r){
+    const when=new Date(r.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
+    h+='<br>ಕೊನೆಯ ಬಾರಿ: '+esc(when)+(r.newest?' · ಇತ್ತೀಚಿನ NAV: '+esc(fmtDate(r.newest)):'')+(r.added?' · +'+r.added+' ಹೊಸ':' · ಹೊಸದೇನಿಲ್ಲ');
+    if(r.err&&r.err.length)h+='<br><span class="neg">⚠ '+esc(r.err.join(' | ').slice(0,220))+'</span>';
+  }else h+='<br>ಇನ್ನೂ ತರಿಸಿಲ್ಲ';
+  h+='<div class="muted" style="font-size:12px;margin-top:4px">ಹೊಸ ದಿನಗಳ XIRR ಅನ್ನು app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ (ಟೇಬಲ್‌ನಲ್ಲಿ ≈ ಜೊತೆ).</div>';
+  return h+'<div class="acts" style="margin-top:8px"><button class="btn" data-act="amfiNow"'+(AMFI.busy?' disabled':'')+'>ಈಗ ತರಿಸಿ</button><button class="btn ghost" data-act="amfiSetup">ಜೋಡಣೆ</button></div>';
+}
+function amfiCard(){return S.funds.length&&!Demo.on?'<div class="notice" id="amfiCard">'+amfiInner()+'</div>':'';}
+function amfiPaint(){const el=$('#amfiCard');if(el)el.innerHTML=amfiInner();}
+function amfiSetupSheet(){
+  const rows=S.funds.map(f=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25)"><div style="min-width:0"><b>'+esc(f.name)+'</b><div class="muted" style="font-size:12px;overflow-wrap:anywhere">'+(f.amfi&&f.amfi.code?'✓ '+esc(f.amfi.name||'')+' ('+esc(f.amfi.code)+')':'ಜೋಡಿಸಿಲ್ಲ')+'</div></div><button class="btn soft" data-amf="'+esc(f.id)+'">'+(f.amfi&&f.amfi.code?'ಬದಲಿಸಿ':'ಜೋಡಿಸಿ')+'</button></div>').join('');
+  const s=openSheet('<h3>AMFI ಜೋಡಣೆ</h3><p class="muted" style="margin:0 0 6px">ಪ್ರತಿ fund ಗೆ AMFI ಯ ಸರಿಯಾದ scheme (Direct/Regular ಮತ್ತು Growth ಗಮನಿಸಿ) ಒಮ್ಮೆ ಆರಿಸಿದರೆ ಸಾಕು. ಆಮೇಲೆ app ತೆರೆದಾಗ ಇಂಟರ್ನೆಟ್ ಇದ್ದರೆ NAV ತಾನಾಗಿ ಬರುತ್ತದೆ.</p>'+rows+(amfiLinked().length?'<button class="btn soft block" id="amFill" type="button" style="margin-top:10px">ಬಿಟ್ಟುಹೋದ ಹಳೆಯ ದಿನಗಳನ್ನು ತುಂಬಿ</button>':'')+'<div class="acts" style="margin-top:10px"><button class="btn" id="amDone">ಮುಗಿಯಿತು</button></div>');
+  s.querySelectorAll('[data-amf]').forEach(b=>{b.onclick=()=>amfiLinkSheet(b.dataset.amf);});
+  if($('#amFill',s))$('#amFill',s).onclick=()=>{closeSheet();confirmSheet('ಬಿಟ್ಟುಹೋದ ದಿನಗಳನ್ನು ತುಂಬಬೇಕೇ?','ಮೊದಲ SIP ದಿನದಿಂದ ಇಂದಿನವರೆಗೆ ನಿಮ್ಮಲ್ಲಿ ಇಲ್ಲದ ದಿನಗಳ NAV ಅನ್ನು AMFI ಯಿಂದ ಸೇರಿಸುತ್ತದೆ. ನೀವು ಹಾಕಿದ ಯಾವ NAV ಯೂ ಬದಲಾಗುವುದಿಲ್ಲ. ಮೊದಲು Backup ತೆಗೆದಿಡುವುದು ಒಳ್ಳೆಯದು.','ಹೌದು, ತುಂಬಿ',()=>amfiRun(true,true));};
+  $('#amDone',s).onclick=()=>{closeSheet();if(amfiLinked().length)amfiRun(true);else render(false);};
+}
+function amfiLinkSheet(fid){
+  const f=find(fid);if(!f)return;
+  const s=openSheet('<h3>'+esc(f.name)+'</h3><p class="muted" style="margin:0 0 6px">Fund ಹೆಸರಿನ ಭಾಗ ಅಥವಾ AMFI scheme code ಹಾಕಿ ಹುಡುಕಿ. ಸರಿಯಾದ plan (Direct/Regular, Growth) ಒತ್ತಿ.</p><input id="amQ" value="'+esc(f.name.replace(/\s+/g,' ').trim())+'"><div class="acts"><button class="btn ghost" id="amBack">ಹಿಂದೆ</button><button class="btn" id="amGo">ಹುಡುಕಿ</button></div><div id="amRes" style="margin-top:8px"></div>');
+  const res=$('#amRes',s);
+  $('#amBack',s).onclick=()=>amfiSetupSheet();
+  const go=async()=>{
+    const q=$('#amQ',s).value.trim();if(!q)return;
+    res.innerHTML='<p class="muted">ಹುಡುಕುತ್ತಿದೆ…</p>';
+    try{
+      let list;
+      if(/^\d{4,8}$/.test(q)){const j=await amfiGet('/mf/'+q+'/latest');if(!j||!j.meta)throw new Error('ಆ code ಸಿಗಲಿಲ್ಲ');list=[{schemeCode:j.meta.scheme_code||+q,schemeName:j.meta.scheme_name||q}];}
+      else{
+        list=await amfiGet('/mf/search?q='+encodeURIComponent(q));
+        const w=q.split(' ').filter(Boolean);
+        if((!Array.isArray(list)||!list.length)&&w.length>2)list=await amfiGet('/mf/search?q='+encodeURIComponent(w.slice(0,2).join(' ')));
+      }
+      if(!Array.isArray(list)||!list.length){res.innerHTML='<p class="neg">ಏನೂ ಸಿಗಲಿಲ್ಲ. ಹೆಸರಿನ ಚಿಕ್ಕ ಭಾಗ ಹಾಕಿ ನೋಡಿ (ಉದಾ: parag parikh).</p>';return;}
+      res.innerHTML=list.slice(0,25).map(x=>'<button type="button" class="btn ghost block" style="text-align:left;margin:4px 0;white-space:normal" data-code="'+esc(x.schemeCode)+'" data-nm="'+esc(x.schemeName)+'">'+esc(x.schemeName)+'<br><span class="muted" style="font-size:12px">code '+esc(x.schemeCode)+'</span></button>').join('')+(list.length>25?'<p class="muted">ಇನ್ನೂ ಇವೆ — ಹುಡುಕಾಟವನ್ನು ಸ್ಪಷ್ಟಪಡಿಸಿ</p>':'');
+      res.querySelectorAll('[data-code]').forEach(b=>{b.onclick=()=>{f.amfi={code:String(b.dataset.code),name:b.dataset.nm};persist(()=>Store.saveFund(f));toast('✓ ಜೋಡಿಸಲಾಯಿತು');amfiSetupSheet();};});
+    }catch(e){res.innerHTML='<p class="neg">ಆಗಲಿಲ್ಲ: '+esc(e&&e.message?e.message:e)+'<br>Internet ನೋಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</p>';}
+  };
+  $('#amGo',s).onclick=go;
+  $('#amQ',s).addEventListener('keydown',e=>{if(e.key==='Enter')go();});
+  go();
+}
+
+/* ===== App update, like the Play Store: looks for a newer version on GitHub, installs it when it is a safe moment, otherwise shows an "update" bar ===== */
+document.documentElement.setAttribute('data-ver',APP_VER);
+const UPD={busy:false,applying:false,latest:null,tryKey:'mfa_upd_try',autoKey:'mfa_upd_auto',verKey:'mfa_last_ver',gap:3*60*1000};
+function updVerNum(v){return String(v||'').split('.').map(x=>parseInt(x,10)||0);}
+function updNewer(a,b){const x=updVerNum(a),y=updVerNum(b);for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
+function updEnabled(){return /^https?:$/.test(location.protocol)&&(/\.github\.io$/.test(location.hostname)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))&&Store.mode==='local'&&!Demo.on;}
+async function updFetchVersion(){
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  const tm=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},12000);
+  try{
+    const r=await fetch('./index.html?chk='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const m=/const APP_VER='([0-9][0-9.]*)'/.exec(await r.text());
+    if(!m)throw new Error('no version');
+    return m[1];
+  }finally{clearTimeout(tm);}
+}
+function updSafe(){
+  if(document.hidden||Demo.on||AMFI.busy)return false;
+  const L=$('#layer');if(L&&L.innerHTML)return false;
+  const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
+  return true;
+}
+function updBar(show){
+  let b=$('#updBar');
+  if(!show){if(b)b.remove();return;}
+  if(!b){b=document.createElement('div');b.id='updBar';document.body.appendChild(b);}
+  b.innerHTML='<span>🆕 ಹೊಸ ಆವೃತ್ತಿ <b>'+esc(UPD.latest)+'</b> ಬಂದಿದೆ</span><button class="btn" id="updGo">ಈಗ ನವೀಕರಿಸಿ</button><button class="btn ghost" id="updLater">ನಂತರ</button>';
+  $('#updGo',b).onclick=()=>{b.firstChild.textContent='ನವೀಕರಿಸುತ್ತಿದೆ…';updApply();};
+  $('#updLater',b).onclick=()=>{b.remove();};
+}
+async function updApply(){
+  if(UPD.applying)return;UPD.applying=true;
+  try{
+    const reg=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration():null;
+    if(reg){
+      await Promise.race([reg.update().catch(()=>{}),new Promise(r=>setTimeout(r,6000))]);
+      const w=reg.installing||reg.waiting;
+      if(w&&w.state!=='activated')await new Promise(res=>{const t=setTimeout(res,4000);w.addEventListener('statechange',()=>{if(w.state==='activated'){clearTimeout(t);res();}});});
+    }
+  }catch(e){}
+  location.reload();
+}
+function updOffer(why){
+  let last={};try{last=JSON.parse(localStorage.getItem(UPD.autoKey)||'{}')||{};}catch(e){}
+  const tried=last.v===UPD.latest&&Date.now()-(last.t||0)<60*60*1000;
+  if((why==='boot'||why==='back'||why==='online')&&!tried&&updSafe()){
+    try{localStorage.setItem(UPD.autoKey,JSON.stringify({v:UPD.latest,t:Date.now()}));}catch(e){}
+    toast('🆕 ಹೊಸ ಆವೃತ್ತಿ '+UPD.latest+' ಗೆ ನವೀಕರಿಸುತ್ತಿದೆ…');
+    setTimeout(updApply,1500);return;
+  }
+  updBar(true);
+  if(why==='manual')toast('ಹೊಸ ಆವೃತ್ತಿ '+UPD.latest+' ಬಂದಿದೆ');
+}
+async function updCheck(why){
+  if(!updEnabled()||UPD.busy||UPD.applying)return;
+  if(why!=='manual'&&why!=='boot'){let t=0;try{t=+localStorage.getItem(UPD.tryKey)||0;}catch(e){} if(Date.now()-t<UPD.gap)return;}
+  if(navigator.onLine===false){if(why==='manual')toast('Internet ಇಲ್ಲ');return;}
+  UPD.busy=true;try{localStorage.setItem(UPD.tryKey,String(Date.now()));}catch(e){}
+  try{
+    const v=await updFetchVersion();UPD.latest=v;
+    if(updNewer(v,APP_VER))updOffer(why);
+    else{updBar(false);if(why==='manual')toast('ನೀವು ಇತ್ತೀಚಿನ ಆವೃತ್ತಿ '+APP_VER+' ಬಳಸುತ್ತಿದ್ದೀರಿ ✓');}
+  }catch(e){if(why==='manual')toast('ಹೊಸ ಆವೃತ್ತಿ ಪರಿಶೀಲಿಸಲು ಆಗಲಿಲ್ಲ');}
+  UPD.busy=false;
+}
+function updWelcome(){
+  let prev=null;try{prev=localStorage.getItem(UPD.verKey);localStorage.setItem(UPD.verKey,APP_VER);}catch(e){}
+  if(prev&&prev!==APP_VER&&updNewer(APP_VER,prev))setTimeout(()=>toast('✓ ಆವೃತ್ತಿ '+APP_VER+' ಗೆ ನವೀಕರಿಸಲಾಗಿದೆ'),900);
+}
+window.addEventListener('online',()=>{setTimeout(()=>updCheck('online'),2500);});
+setInterval(()=>{if(!document.hidden)updCheck('timer');},30*60*1000);
 function fundSettingsSheet(fid){
   const f=find(fid);
   const s=openSheet('<h3>Fund settings</h3>'+
     '<label class="f" for="sName">Fund name</label><input id="sName" value="'+esc(f.name)+'">'+
     '<label class="f" for="sSip">Usual monthly SIP amount ₹ (Monthly tab ನಲ್ಲಿ ತಾನಾಗಿ ಬರುತ್ತದೆ)</label><input id="sSip" inputmode="decimal" value="'+(f.sipAmount||'')+'">'+
     '<label class="f" for="sExit">Exit load ಅವಧಿ (ದಿನ) — 0 = ಇಲ್ಲ</label><input id="sExit" inputmode="numeric" value="'+(f.exitDays==null?0:f.exitDays)+'">'+
+    '<label class="f">AMFI ಜೋಡಣೆ (NAV ತಾನಾಗಿ ಬರಲು)</label><div class="notice" style="margin:4px 0">'+(f.amfi&&f.amfi.code?'✓ '+esc(f.amfi.name||'')+' ('+esc(f.amfi.code)+')':'ಜೋಡಿಸಿಲ್ಲ')+'</div><button class="btn soft block" id="sAm" type="button">AMFI ಜೋಡಿಸಿ / ಬದಲಿಸಿ</button>'+
     '<div class="acts"><button class="btn ghost" id="sNo">ರದ್ದು</button><button class="btn" id="sOk">ಉಳಿಸಿ</button></div><button class="btn danger block" id="sDel" style="margin-top:10px">ಈ fund ಅಳಿಸಿ</button>');
   $('#sNo',s).onclick=closeSheet;
+  $('#sAm',s).onclick=()=>amfiLinkSheet(fid);
   $('#sOk',s).onclick=()=>{
     const name=$('#sName',s).value.trim(),sip=$('#sSip',s).value.trim(),ex=C.num($('#sExit',s).value);
     if(!name)return toast('ಹೆಸರು ಹಾಕಿ');
@@ -2659,7 +2873,7 @@ function normalize(o){
       if(!(units>0)){if(!(nav>0))throw new Error('bad');units=C.round3(amount/nav);}
       const r={id:String(l.id||newId('l')),date,amount,nav:nav>0?nav:amount/units,units};if(l.manual)r.manual=true;return r;
     });
-    return{id:String(f.id||newId('f')).replace(/[^A-Za-z0-9_-]/g,''),name:String(f.name),exitDays:f.exitDays==null?0:+f.exitDays,sipAmount:f.sipAmount==null?null:+f.sipAmount,created:f.created||(Date.now()+i),lots};
+    return{id:String(f.id||newId('f')).replace(/[^A-Za-z0-9_-]/g,''),name:String(f.name),exitDays:f.exitDays==null?0:+f.exitDays,sipAmount:f.sipAmount==null?null:+f.sipAmount,created:f.created||(Date.now()+i),lots,amfi:f.amfi&&f.amfi.code?{code:String(f.amfi.code),name:String(f.amfi.name||'')}:null};
   });
   const navs={},xirr={};
   for(const fid in(o.navs||{})){const m={};for(const d in o.navs[fid]){const v=C.num(o.navs[fid][d]);if(C.parseDate(d)&&v>0)m[d]=v;}navs[fid]=m;}
@@ -3101,6 +3315,9 @@ const ACT={
   navAll(){UI.navAll=!UI.navAll;render(true);},
   addFunds(){addFundsSheet();},
   modFund(){const f=find(UI.dFund);if(f)fundSettingsSheet(f.id);},
+  amfiNow(){amfiRun(true);},
+  updNow(){updCheck('manual');},
+  amfiSetup(){amfiSetupSheet();},
   delDaily(){
     const f=find(UI.dFund),date=($('#dDate')||{}).value;if(!f)return;
     if(!C.parseDate(date))return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
@@ -3204,13 +3421,13 @@ document.addEventListener('keydown',e=>{
   else if(e.target.id==='dX')ACT.saveDaily();
   else if(e.target.id==='mNav')ACT.saveMonthly();
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)render(false);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded){render(false);amfiAuto();updCheck('back');}});
 
 /* ---------- boot ---------- */
 let started=false;
 function startLocal(){
   if(started)return;started=true;
-  Store.mode='local';S=Store.loadLocal();loaded=true;render(true);
+  Store.mode='local';S=Store.loadLocal();loaded=true;render(true);setTimeout(amfiAuto,1500);updWelcome();setTimeout(()=>updCheck('boot'),4000);
   if(isSA()){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}}
 }
 function startCloud(db,uid){
