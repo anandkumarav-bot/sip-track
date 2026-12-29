@@ -206,6 +206,7 @@ svg.sc{width:100%;height:auto;display:block}svg.sc text{font:10.5px var(--font);
 .fkey{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;margin:6px 0}.fkey b{color:var(--accent)}
 .db .hl .dt{flex:1;height:12px;position:relative;border-radius:3px;background:color-mix(in srgb,var(--muted) 10%,transparent)}.dt i{position:absolute;top:0;bottom:0}.dt i.p{background:var(--blue);border-radius:0 4px 4px 0}.dt i.n{background:var(--c2);border-radius:4px 0 0 4px}.dt u{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
 .pb .pbr{margin:10px 0}.pbl{display:flex;align-items:center;gap:8px;margin-top:3px}.pbl .pk{width:78px;flex:none;font-size:11.5px;color:var(--muted)}.pbl .pt{flex:1;height:9px;border-radius:3px;background:color-mix(in srgb,var(--muted) 12%,transparent);overflow:hidden}.pbl .pt i{display:block;height:100%;border-radius:0 4px 4px 0}.pbl b{min-width:62px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.act4{grid-template-columns:1fr 1fr}.act4 [data-act=saveDaily]{grid-column:1/-1;order:-1}.act4 [data-act=delDaily]{grid-column:1/-1;margin-top:14px}.chip{font-size:12.5px}.tab{font-size:12px}
 </style>
 </head>
 <body>
@@ -1019,7 +1020,7 @@ function setNavLocal(fid,date,v,x){
 const Store={
   mode:'local',col:null,chains:{},known:new Set(),
   q(id,fn){const p=(this.chains[id]||Promise.resolve()).catch(()=>{}).then(fn);this.chains[id]=p;return p;},
-  saveLocal(){if(Demo.on)return;try{localStorage.setItem('sip.v2',JSON.stringify({funds:S.funds,navs:S.navs,xirr:S.xirr}));}catch(e){}},
+  saveLocal(){if(Demo.on)return;try{localStorage.setItem('sip.v2',JSON.stringify({funds:S.funds,navs:S.navs,xirr:S.xirr}));SVF=false;}catch(e){SVF=true;throw e;}},
   loadLocal(){try{const r=localStorage.getItem('sip.v2');if(r){const d=JSON.parse(r);return{funds:d.funds||[],navs:d.navs||{},xirr:d.xirr||{}};}}catch(e){}return emptyS();},
   fundDoc(f){return JSON.parse(JSON.stringify({type:'fund',id:f.id,name:f.name,exitDays:f.exitDays==null?0:f.exitDays,sipAmount:f.sipAmount==null?null:f.sipAmount,created:f.created||0,lots:f.lots||[],amfi:f.amfi&&f.amfi.code?{code:String(f.amfi.code),name:String(f.amfi.name||'')}:null}));},
   yearDoc(navs,xirr,fid,year){
@@ -1076,11 +1077,13 @@ function fromDocs(docs){
   funds.sort((a,b)=>(a.created-b.created)||a.name.localeCompare(b.name));
   return{funds,navs,xirr,sync};
 }
-function persist(fn){Promise.resolve().then(fn).catch(e=>{console.error(e);toast('ಉಳಿಸಲು ಆಗಲಿಲ್ಲ — network ನೋಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ');});}
+let SVF=false;
+const SVMSG='✗ ಉಳಿಸಲು ಆಗಲಿಲ್ಲ — ಫೋನ್ storage ನೋಡಿ, ಮತ್ತೆ ಉಳಿಸಿ';
+function persist(fn){const bad=e=>{console.error(e);toast(SVF?SVMSG:'ಉಳಿಸಲು ಆಗಲಿಲ್ಲ — network ನೋಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ');};try{const r=fn();if(r&&r.then)r.then(null,bad);}catch(e){bad(e);}}
 
 /* ---------- small ui helpers ---------- */
 let tt=null;
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800);}
+function toast(m){if(SVF&&/✓|ಸೇರಿಸಲಾಯಿತು|ಅಳಿಸಲಾಯಿತು/.test(m))return toast(SVMSG);const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800);}
 function openSheet(html){
   const L=$('#layer');
   L.innerHTML='<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">'+html+'</div></div>';
@@ -1088,6 +1091,10 @@ function openSheet(html){
   return sc.querySelector('.sheet');
 }
 function closeSheet(){$('#layer').innerHTML='';}
+const deepNow=()=>!!($('#layer').innerHTML||UI.fund||UI.tab!=='home');
+function armBack(){try{if(deepNow()&&!(history.state&&history.state.sipBk))history.pushState({sipBk:1},'');}catch(e){}}
+document.addEventListener('click',()=>setTimeout(armBack,0));
+window.addEventListener('popstate',()=>{if($('#layer').innerHTML)closeSheet();else if(UI.fund){UI.fund=null;render(true);}else if(UI.tab!=='home'){UI.tab='home';render(true);}else return;armBack();});
 function confirmSheet(title,msg,okLabel,fn){
   const s=openSheet('<h3>'+esc(title)+'</h3><p>'+esc(msg)+'</p><div class="acts"><button class="btn ghost" id="cNo">ರದ್ದು · Cancel</button><button class="btn" id="cYes">'+esc(okLabel)+'</button></div>');
   $('#cNo',s).onclick=closeSheet;$('#cYes',s).onclick=()=>{closeSheet();fn();};
@@ -1206,7 +1213,7 @@ function rcIdx(svg,ev){
 }
 
 /* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
-const APP_VER='1.6',APP_VER_DATE='29 Dec 2026';
+const APP_VER='1.7',APP_VER_DATE='29 Dec 2026';
 const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
 const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
 function futS(){
@@ -2074,7 +2081,7 @@ function homeView(today){
   h+='<div><span class="lbl">Total returns</span><b>'+(has?money(P.gain):'—')+'</b><small>'+(has?pct(P.gainPct):'')+'</small></div>';
   h+='<div><span class="lbl">1-day returns</span><b>'+(P.hasDay?money(P.day):'—')+'</b><small>'+(P.hasDay?pct(P.dayPct):'')+'</small></div>';
   h+='<div><span class="lbl">Redeemable value</span><b>'+(has?inr(P.red,0):'—')+'</b><small>exit load ಇಲ್ಲದೆ</small></div></div></section>';
-  h+='<div class="chips" style="margin:0 0 4px"><button class="chip" style="border:0;cursor:pointer;'+(P.fresh<P.count?'background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)':'')+'" data-act="tab" data-tab="daily">ಇಂದು NAV ಹಾಕಿದ್ದು '+P.fresh+'/'+P.count+'</button>'+(P.fresh<P.count&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">AMFI ಇಂದಿನ NAV ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ</span>':'')+(P.missing?'<span class="chip st">'+P.missing+' funds ಗೆ NAV ಇಲ್ಲ</span>':'')+'</div>';
+  h+='<div class="chips" style="margin:0 0 4px"><button class="chip" style="border:0;cursor:pointer;'+(P.fresh<P.count&&new Date().getDay()%6?'background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)':'')+'" data-act="tab" data-tab="daily">'+(new Date().getDay()%6?'ಇಂದು NAV ಹಾಕಿದ್ದು '+P.fresh+'/'+P.count:'ಇಂದು market ರಜೆ (ವಾರಾಂತ್ಯ)')+'</button>'+(P.fresh<P.count&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">AMFI ಇಂದಿನ NAV ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ</span>':'')+(P.missing?'<span class="chip st">'+P.missing+' funds ಗೆ NAV ಇಲ್ಲ</span>':'')+'</div>';
   h+='<div class="sec"><h2>ಎಷ್ಟು ಸಮಯ ಆಯ್ತು · Since first SIP</h2></div>'+sinceBlock(P.since,P.first);
   if(has){
     h+='<div class="sec"><h2>Long term / Short term</h2></div><div class="scroll"><table class="tbl"><thead><tr><th></th><th>Long term<br><small>&gt; 1 year</small></th><th>Short term<br><small>&lt; 1 year</small></th></tr></thead><tbody>';
@@ -2103,12 +2110,12 @@ function dailyView(today){
   const f=find(UI.dFund),nm=S.navs[f.id]||{},xm=S.xirr[f.id]||{};
   const done=S.funds.filter(g=>(S.navs[g.id]||{})[date]!=null).length;
   let h='<p class="muted lead">Fund ಆರಿಸಿ, ಇಂದಿನ <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.</p>'+syncLine()+amfiCard();
-  if(UI.saved)h+='<div class="notice">'+UI.saved+'</div>';
+  if(UI.saved)h+='<div class="notice">'+(SVF?'<b class="neg">'+SVMSG+'</b><br>':'')+UI.saved+'</div>';
   h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+(date===today?'ಇಂದು':fmtDate(date))+' ಹಾಕಿದ್ದು '+done+'/'+S.funds.length+'</span>'+(date===today&&done<S.funds.length&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">AMFI ಇಂದಿನ NAV ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ</span>':'')+'</div>';
   h+='<div class="dfrow"><div><label class="f" for="dDate">Date</label><input type="date" id="dDate" value="'+date+'" max="'+today+'"></div><div><label class="f" for="dFund">Fund · ಆಯ್ಕೆ</label><select id="dFund">'+fundOptions(f.id,g=>(S.navs[g.id]||{})[date]!=null)+'</select></div></div>';
   h+='<div class="grid2"><div><label class="f" for="dNav">Current NAV</label><input class="go" id="dNav" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="45.1234" value="'+(nm[date]!=null?nm[date]:'')+'"></div>';
   h+='<div><label class="f" for="dX">XIRR % (ಬೇಕಿದ್ದರೆ)</label><input class="go" id="dX" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="14.25" value="'+(xm[date]!=null?xm[date]:'')+'"></div></div>';
-  h+='<div class="pv" id="dPv"></div><div class="act4"><button class="btn soft" data-act="addFunds">Add</button><button class="btn" data-act="saveDaily">Save</button><button class="btn ghost" data-act="modFund">Modify</button><button class="btn danger" data-act="delDaily">Delete</button></div>';
+  h+='<div class="pv" id="dPv"></div><div class="act4"><button class="btn soft" data-act="addFunds">Fund ಸೇರಿಸಿ</button><button class="btn" data-act="saveDaily">Save</button><button class="btn ghost" data-act="modFund">Fund settings</button><button class="btn danger" data-act="delDaily">ಈ ದಿನದ NAV ಅಳಿಸಿ</button></div>';
   h+='<div class="sec"><h2>ದಿನಾಂಕ-ವಾರು · Excel ತರಹ</h2><span class="muted" style="font-size:12px">ಮೊತ್ತ ₹ ನಲ್ಲಿ</span></div>'+xlSection(f,nm,xm,'sm');
   h+='<div class="sec"><h2>Returns graph · ಲಾಭ / ನಷ್ಟ</h2></div>'+returnsGraphs(f);
   h+='<div class="sec"><h2>ತಾನಾಗಿ ಲೆಕ್ಕ ಆದದ್ದು · Auto-calculated</h2><button class="chip" style="border:0;cursor:pointer" data-act="open" data-id="'+f.id+'">ಪೂರ್ಣ ವಿವರ</button></div><div id="res"></div>';
@@ -2398,6 +2405,7 @@ function moreView(today){
   h+='<div class="sec"><h2>Google Drive Backup</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಎಲ್ಲ ಡೇಟಾ ನಿಮ್ಮ Google Drive ಗೆ backup ಆಗುತ್ತದೆ; ಬೇಕಾದಾಗ ಅಲ್ಲಿಂದಲೇ restore ಮಾಡಿ.<span id="lastBk">'+lastBackupLine()+'</span></p>';
   h+='<div class="row-btns"><button class="btn soft" data-act="driveBackup">Google Drive ಗೆ Backup</button><button class="btn ghost" data-act="driveRestore">Drive ನಿಂದ Restore</button></div>';
   }
+  h+='<p class="muted" style="font-size:13px">ಈಗ ತೆರೆದಿರುವ ಡೇಟಾ: <b>'+(Store.mode==='local'?'ಈ ಫೋನ್/browser ನಲ್ಲಿರುವುದು':'Cloud (Claude) ನಲ್ಲಿರುವುದು')+'</b></p>';
   h+='<div class="sec"><h2>File Backup</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಎಲ್ಲ ಡೇಟಾವನ್ನು ಒಂದು .json file ಆಗಿ ಫೋನ್‌ಗೆ ಉಳಿಸಿ. ಬೇಕಾದಾಗ ಅದೇ file ನಿಂದ restore ಮಾಡಿ.<span id="lastFb">'+lastFileBackupLine()+'</span></p><div class="row-btns"><button class="btn soft" data-act="fileBackup">Backup file ಉಳಿಸಿ</button><button class="btn ghost" data-act="fileRestore">File ನಿಂದ Restore</button></div>';
   h+='<div class="sec"><h2>Export · Excel / PDF</h2></div><div class="row-btns"><button class="btn soft" data-act="exportXlsx">Excel (.xlsx)</button><button class="btn soft" data-act="exportPdf">PDF</button></div>';
   h+=helpHTML();
@@ -2422,7 +2430,7 @@ function helpHTML(){
   h+=D('Daily NAV ಟ್ಯಾಬ್',[
     'Fund ಆರಿಸಿ, <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.',
     'ನೀವು ಬಳಸುವ ರೀತಿ: ಇಂದಿನ ದಿನಾಂಕದ ಕೆಳಗೆ ಕೊನೆಯದಾಗಿ ಪ್ರಕಟವಾದ (ಹಿಂದಿನ ಕೆಲಸದ ದಿನದ) AMFI NAV ಹಾಕುವುದು.',
-    'ಕೆಳಗಿನ 4 ಬಟನ್: <b>Add</b> = ಹೊಸ fund ಸೇರಿಸಿ · <b>Save</b> = ಈ fund ನ ಈ ದಿನದ NAV/XIRR ಉಳಿಸಿ · <b>Modify</b> = fund ಹೆಸರು, SIP ಮೊತ್ತ, exit load ತಿದ್ದಿ (ಅಲ್ಲೇ fund ಅಳಿಸುವ ಆಯ್ಕೆಯೂ ಇದೆ) · <b>Delete</b> = ಆ ದಿನದ NAV/XIRR entry ಅಳಿಸಿ.',
+    'ಕೆಳಗಿನ 4 ಬಟನ್: <b>Fund ಸೇರಿಸಿ</b> = ಹೊಸ fund ಸೇರಿಸಿ · <b>Save</b> = ಈ fund ನ ಈ ದಿನದ NAV/XIRR ಉಳಿಸಿ · <b>Fund settings</b> = fund ಹೆಸರು, SIP ಮೊತ್ತ, exit load ತಿದ್ದಿ (ಅಲ್ಲೇ fund ಅಳಿಸುವ ಆಯ್ಕೆಯೂ ಇದೆ) · <b>ಈ ದಿನದ NAV ಅಳಿಸಿ</b> = ಆ ದಿನದ NAV/XIRR entry ಅಳಿಸಿ.',
     'ಕೆಳಗಿನ Excel-ತರಹದ ಟೇಬಲ್ ನಲ್ಲಿ ದಿನಾಂಕ ಒತ್ತಿದರೆ ಆ ದಿನದ NAV/XIRR ತಿದ್ದಬಹುದು.',
     'ಹಿಂದಿನ NAV ಗಿಂತ 15% ಕ್ಕಿಂತ ಹೆಚ್ಚು ಬದಲಾವಣೆ ಇದ್ದರೆ "ಸರಿಯಾಗಿ ಹಾಕಿದ್ದೀರಾ?" ಎಂದು ಎಚ್ಚರಿಸುತ್ತದೆ.']);
   h+=D('ದಿನಾಂಕ-ವಾರು ಟೇಬಲ್ (ಒಂದೊಂದು column)',[
@@ -2552,12 +2560,15 @@ function lotSheet(fid,lotId){
   if(!lot&&(S.navs[fid]||{})[today]!=null){$('#lNav',s).value=S.navs[fid][today];pv();}
   $('#lNo',s).onclick=closeSheet;
   if(lot)$('#lDel',s).onclick=()=>{closeSheet();confirmSheet('SIP ಅಳಿಸಬೇಕೇ?',fmtDate(lot.date)+' · '+inr(lot.amount),'ಅಳಿಸಿ',()=>{f.lots=f.lots.filter(l=>l.id!==lot.id);persist(()=>Store.saveFund(f));render(true);toast('ಅಳಿಸಲಾಯಿತು');});};
+  let okd=false;
   $('#lOk',s).onclick=()=>{
     const date=$('#lDate',s).value,amt=C.num($('#lAmt',s).value);let nav=C.num($('#lNav',s).value);const uRaw=$('#lUnits',s).value.trim();let units=uRaw?C.num(uRaw):NaN;
     if(!C.parseDate(date)||date>today)return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
     if(!(amt>0))return toast('Invested amount ಹಾಕಿ');
     if(uRaw&&!(units>0))return toast('Units ಸರಿಯಾಗಿ ಹಾಕಿ');
     if(!(nav>0)){if(units>0)nav=amt/units;else return toast('NAV ಹಾಕಿ');}
+    if(!okd){const odd=[];if(!lot&&f.lots.some(l=>l.date===date&&Math.abs(l.amount-amt)<0.005))odd.push('ಇದೇ ದಿನ, ಇದೇ ಮೊತ್ತದ SIP ಮೊದಲೇ ಇದೆ.');if(amt>1000000||(f.sipAmount>0&&amt>f.sipAmount*5))odd.push('ಮೊತ್ತ ಸಾಮಾನ್ಯಕ್ಕಿಂತ ತುಂಬಾ ಹೆಚ್ಚು.');
+      if(odd.length){if(!window.confirm(odd.join(' ')+' ಆದರೂ ಉಳಿಸಲೇ?'))return;okd=true;}}
     const manual=units>0;if(!manual)units=C.round3(amt/nav);
     const rec={id:lot?lot.id:newId('l'),date:date,amount:amt,nav:nav,units:units};if(manual)rec.manual=true;
     if(lot)f.lots=f.lots.map(l=>l.id===lot.id?rec:l);else{f.lots.push(rec);f.sipAmount=amt;}
@@ -2649,7 +2660,7 @@ async function amfiRun(manual,fill){
     try{const r=await amfiFund(f,today,S0,fill);added+=r.added;ok++;if(r.last&&(!newest||r.last>newest))newest=r.last;}
     catch(e){errs.push(f.name+': '+(e&&e.message?e.message:e));}
   }
-  if(added&&Store.mode==='local'&&S===S0)Store.saveLocal();
+  if(added&&Store.mode==='local'&&S===S0)persist(()=>Store.saveLocal());
   AMFI.busy=false;
   AMFI.res={t:Date.now(),added:added,ok:ok,total:fs.length,newest:newest,err:errs.slice(0,3)};
   try{localStorage.setItem(AMFI.resKey,JSON.stringify(AMFI.res));}catch(e){}
@@ -2889,7 +2900,7 @@ function pasteLotsSheet(fid){
     const r=parseLots($('#pText',s).value,fid);
     if(r.errs.length)return toast('ತಪ್ಪುಗಳನ್ನು ಸರಿಪಡಿಸಿ: '+r.errs[0]);
     if(!r.rows.length)return toast('ಯಾವ SIP ಯೂ ಇಲ್ಲ');
-    r.rows.forEach(x=>f.lots.push(x));persist(()=>Store.saveFund(f));closeSheet();render(true);toast(r.rows.length+' SIPs ಸೇರಿಸಲಾಯಿತು');
+    const nw=r.rows.filter(x=>!f.lots.some(l=>l.date===x.date&&Math.abs(l.amount-x.amount)<0.005)),dup=r.rows.length-nw.length;nw.forEach(x=>f.lots.push(x));r.rows=nw;persist(()=>Store.saveFund(f));closeSheet();render(true);toast(r.rows.length+' SIPs ಸೇರಿಸಲಾಯಿತು'+(dup?' · '+dup+' ಮೊದಲೇ ಇದ್ದವು, ಬಿಟ್ಟಿದೆ':''));
   };
 }
 async function exportSheet(title,filename,text,onSaved){
@@ -3379,13 +3390,17 @@ const ACT={
   editNav(b){navEditSheet(b.dataset.fid,b.dataset.date);},
   fundSettings(b){fundSettingsSheet(b.dataset.fid);},
   pasteLots(b){pasteLotsSheet(b.dataset.fid);},
-  saveDaily(){
+  saveDaily(sure){
     const f=find(UI.dFund),today=C.todayStr(),date=$('#dDate').value;
     if(!f)return;
     if(!C.parseDate(date)||date>today)return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
     const v=C.num($('#dNav').value),xr=$('#dX').value.trim();
     if(!(v>0)){$('#dNav').focus();return toast('Current NAV ಹಾಕಿ');}
     let xv=null;if(xr!==''){xv=C.num(xr);if(!isFinite(xv)||xv<-100||xv>10000){$('#dX').focus();return toast('XIRR ಸರಿಯಾಗಿ ಹಾಕಿ');}}
+    const pk=Object.keys(S.navs[f.id]||{}).filter(k=>k<date).sort().pop(),pv=pk?S.navs[f.id][pk]:null,odd=[];
+    if(xv!=null&&(xv>100||xv<-60))odd.push('XIRR '+xv+'% ತುಂಬಾ ಅಸಾಮಾನ್ಯ.');
+    if(pv&&Math.abs(v-pv)/pv>0.15)odd.push('NAV ಹಿಂದಿನ '+num(pv,4)+' ಗಿಂತ 15% ಕ್ಕೂ ಹೆಚ್ಚು ಬದಲಾಗಿದೆ.');
+    if(sure!==true&&odd.length)return confirmSheet('ಖಚಿತವೇ?',odd.join(' '),'ಹೌದು, ಉಳಿಸಿ',()=>ACT.saveDaily(true));
     setNavLocal(f.id,date,v,xv);persist(()=>Store.setNav(f.id,date,v,xv));
     const s=C.fundStats(f,S.navs[f.id],today);
     UI.saved='✓ <b>'+esc(f.name)+'</b> ಉಳಿಸಲಾಯಿತು · NAV '+num(v,4)+(xv!=null?' · XIRR '+num(xv,2)+'%':'')+'<br>1-day '+(s.day==null?'—':chg(s.day,s.dayPct))+(s.count?' · Total '+chg(s.gain,s.gainPct):'');
@@ -3393,13 +3408,14 @@ const ACT={
     if(nx)UI.dFund=nx;else UI.saved+='<br>🎉 ಎಲ್ಲ funds ಆಯ್ತು';
     render(true);window.scrollTo(0,0);
   },
-  saveMonthly(){
+  saveMonthly(sure){
     const f=find(UI.mFund),today=C.todayStr(),date=$('#mDate').value;
     if(!f)return;
     if(!C.parseDate(date)||date>today)return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
     const amt=C.num($('#mAmt').value),nav=C.num($('#mNav').value);
     if(!(amt>0)){$('#mAmt').focus();return toast('Invested amount ಹಾಕಿ');}
     if(!(nav>0)){$('#mNav').focus();return toast('ಆ ದಿನದ NAV ಹಾಕಿ');}
+    if(sure!==true&&(amt>1000000||(f.sipAmount>0&&amt>f.sipAmount*5)))return confirmSheet('ಖಚಿತವೇ?',inr(amt)+' ಸಾಮಾನ್ಯ SIP ಗಿಂತ ತುಂಬಾ ಹೆಚ್ಚು.','ಹೌದು, ಸರಿ',()=>ACT.saveMonthly(true));
     const go=()=>{
       const lot={id:newId('l'),date:date,amount:amt,nav:nav,units:C.round3(amt/nav)};
       f.lots.push(lot);f.sipAmount=amt;persist(()=>Store.saveFund(f));
