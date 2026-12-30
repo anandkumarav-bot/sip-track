@@ -1213,7 +1213,7 @@ function rcIdx(svg,ev){
 }
 
 /* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
-const APP_VER='1.7',APP_VER_DATE='29 Dec 2026';
+const APP_VER='1.8',APP_VER_DATE='30 Dec 2026';
 const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
 const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
 function futS(){
@@ -2599,6 +2599,22 @@ const amfiLinked=()=>S.funds.filter(f=>f.amfi&&f.amfi.code);
 const pad2=n=>String(n).padStart(2,'0');
 const isoOf=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 function amfiIso(s){const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(String(s||'').trim());return m?m[3]+'-'+m[2]+'-'+m[1]:null;}
+/* Attempt log: what the app did the last few times it looked for NAVs (shown small under the AMFI card, so a missed update can be explained). */
+function amfiLogGet(){try{const a=JSON.parse(localStorage.getItem('mfa_amfi_log')||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
+function amfiLog(ev){
+  try{
+    const a=amfiLogGet(),l=a[a.length-1];
+    if(l&&l.e===ev&&/^(gate|offline|stale)$/.test(ev)){l.t=Date.now();l.n=(l.n||1)+1;}
+    else a.push({t:Date.now(),e:ev,n:1});
+    localStorage.setItem('mfa_amfi_log',JSON.stringify(a.slice(-10)));
+  }catch(e){}
+}
+function amfiLogTxt(x){
+  const tm=new Date(x.t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
+  const m=/^done:(\d+|err\d+)$/.exec(x.e),map={start:'ಆರಂಭ',startm:'ಬಟನ್‌ನಿಂದ ಆರಂಭ',gate:'ಇತ್ತೀಚೆಗೆ ನೋಡಿದ್ದರಿಂದ ಬಿಟ್ಟಿದೆ',offline:'internet ಇಲ್ಲ',stale:'ಅಂಟಿದ ಪ್ರಯತ್ನ ಮರುಹೊಂದಿಸಿದೆ'};
+  const lab=m?('ಮುಗಿಯಿತು'+(/^err/.test(m[1])?' ⚠':(+m[1]?' (+'+m[1]+')':''))):(map[x.e]||esc(x.e));
+  return esc(tm)+' '+lab;
+}
 async function amfiGet(path){
   const ac=typeof AbortController==='function'?new AbortController():null,t=setTimeout(()=>{if(ac)ac.abort();},25000);
   try{
@@ -2640,39 +2656,46 @@ async function amfiFund(f,today,S0,fill){
   if(from>today)return{added:0,last:C.lastKey(S.navs[f.id]||{})};
   const rows=await amfiHistory(f.amfi.code,from,today);
   if(S!==S0)return{added:0,last:null};
+  let svc=null;
+  if(!rows.length){try{const j=await amfiGet('/mf/'+encodeURIComponent(f.amfi.code)+'/latest');const x=j&&Array.isArray(j.data)&&j.data[0];svc=x?amfiIso(x.date):null;}catch(e){}}
+  if(S!==S0)return{added:0,last:null};
   const nm=S.navs[f.id]||(S.navs[f.id]={});let added=0,last=null;
   rows.sort((a,b)=>a[0]<b[0]?-1:1).forEach(r=>{
     if(nm[r[0]]==null){nm[r[0]]=r[1];added++;if(Store.mode!=='local')persist(()=>Store.setNav(f.id,r[0],r[1],null));}
     if(!last||r[0]>last)last=r[0];
   });
-  return{added,last:last||C.lastKey(nm)};
+  return{added,last:last||C.lastKey(nm),svc:svc||last};
 }
 async function amfiRun(manual,fill){
+  if(AMFI.busy&&Date.now()-(AMFI.since||0)>8*60*1000){AMFI.busy=false;amfiLog('stale');}
   if(AMFI.busy){if(manual){AMFI.queue=AMFI.queue||{fill:false};if(fill)AMFI.queue.fill=true;toast('ಈಗಾಗಲೇ NAV ತರಿಸುತ್ತಿದೆ, ಮುಗಿದ ಮೇಲೆ ಮತ್ತೆ ಪರಿಶೀಲಿಸುತ್ತೇನೆ…');}return;}
   if(Demo.on){if(manual)toast('Demo ನಲ್ಲಿ NAV ತರಿಸಲಾಗುವುದಿಲ್ಲ');return;}
   const fs=amfiLinked();
   if(!fs.length){if(manual){toast('ಮೊದಲು funds ಅನ್ನು AMFI ಗೆ ಜೋಡಿಸಿ');amfiSetupSheet();}return;}
   if(navigator.onLine===false){if(manual)toast('Internet ಇಲ್ಲ');return;}
-  AMFI.busy=true;amfiPaint();
-  try{localStorage.setItem(AMFI.tryKey,String(Date.now()));}catch(e){}
-  const today=C.todayStr(),S0=S;let added=0,ok=0,newest=null;const errs=[];
+  AMFI.busy=true;AMFI.since=Date.now();amfiLog(manual?'startm':'start');amfiPaint();
+  const today=C.todayStr(),S0=S;let added=0,ok=0,newest=null,svcNew=null;const errs=[];
   for(const f of fs){
-    try{const r=await amfiFund(f,today,S0,fill);added+=r.added;ok++;if(r.last&&(!newest||r.last>newest))newest=r.last;}
+    try{const r=await amfiFund(f,today,S0,fill);added+=r.added;ok++;if(r.last&&(!newest||r.last>newest))newest=r.last;if(r.svc&&(!svcNew||r.svc>svcNew))svcNew=r.svc;}
     catch(e){errs.push(f.name+': '+(e&&e.message?e.message:e));}
   }
   if(added&&Store.mode==='local'&&S===S0)persist(()=>Store.saveLocal());
   AMFI.busy=false;
-  AMFI.res={t:Date.now(),added:added,ok:ok,total:fs.length,newest:newest,err:errs.slice(0,3)};
-  try{localStorage.setItem(AMFI.resKey,JSON.stringify(AMFI.res));}catch(e){}
+  AMFI.res={t:Date.now(),added:added,ok:ok,total:fs.length,newest:newest,svc:svcNew,err:errs.slice(0,3)};
+  try{localStorage.setItem(AMFI.resKey,JSON.stringify(AMFI.res));localStorage.setItem(AMFI.tryKey,String(Date.now()));}catch(e){}
+  amfiLog(errs.length?'done:err'+errs.length:'done:'+added);
   if(manual||added)toast(added?'✓ '+added+' ಹೊಸ NAV ಬಂತು':(errs.length?'ಸಮಸ್ಯೆ ಆಯ್ತು — ವಿವರ ಕೆಳಗೆ ನೋಡಿ':'ಎಲ್ಲ NAV ಈಗಾಗಲೇ ಇವೆ'));
   const ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
   if(added&&!typing&&!$('#layer').innerHTML)render(false);else amfiPaint();
   if(AMFI.queue){const q=AMFI.queue;AMFI.queue=null;amfiRun(true,q.fill);}
 }
 function amfiAuto(back){
-  if(!loaded||Demo.on||AMFI.busy||!amfiLinked().length||navigator.onLine===false)return;
+  if(!loaded||Demo.on||!amfiLinked().length)return;
+  if(AMFI.busy&&Date.now()-(AMFI.since||0)>8*60*1000){AMFI.busy=false;amfiLog('stale');}
+  if(AMFI.busy)return;
+  if(navigator.onLine===false){amfiLog('offline');amfiPaint();return;}
   let t=0;try{t=+localStorage.getItem(AMFI.tryKey)||0;}catch(e){}
-  if(Date.now()-t<(back?AMFI.gapOnline:AMFI.gap))return;
+  if(Date.now()-t<(back?AMFI.gapOnline:AMFI.gap)){amfiLog('gate');amfiPaint();return;}
   amfiRun(false);
 }
 window.addEventListener('online',()=>{setTimeout(()=>amfiAuto(true),1200);});
@@ -2685,10 +2708,12 @@ function amfiInner(){
   else if(r){
     const when=new Date(r.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
     h+='<br>ಕೊನೆಯ ಬಾರಿ: '+esc(when)+(r.newest?' · ಇತ್ತೀಚಿನ NAV: '+esc(fmtDate(r.newest)):'')+(r.added?' · +'+r.added+' ಹೊಸ':' · ಹೊಸದೇನಿಲ್ಲ');
+    if(r.svc&&!r.added&&!(r.err&&r.err.length))h+='<br><span class="muted" style="font-size:12px">ಸೇವೆಯಲ್ಲಿ (mfapi.in) ಇರುವ ಇತ್ತೀಚಿನ NAV: '+esc(fmtDate(r.svc))+'</span>';
     if(r.err&&r.err.length)h+='<br><span class="neg">⚠ '+esc(r.err.join(' | ').slice(0,220))+'</span>';
     const td0=C.todayStr();
     if(r.newest&&r.newest<td0&&!(r.err&&r.err.length)){const dw=new Date().getDay();h+='<br><span class="muted" style="font-size:12px">⏳ '+(dw===0||dw===6?'ಇಂದು ವಾರಾಂತ್ಯ, NAV ಪ್ರಕಟವಾಗುವುದಿಲ್ಲ. ಮುಂದಿನ ಕೆಲಸದ ದಿನ ಬರುತ್ತದೆ.':'ಇಂದಿನ ('+esc(fmtDate(td0))+') NAV ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ. AMFI ಸಾಮಾನ್ಯವಾಗಿ ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ, ಆಗ ತಾನೇ ಬರುತ್ತದೆ (ರಜೆ ದಿನ ಬರುವುದಿಲ್ಲ).')+'</span>';}
   }else h+='<br>ಇನ್ನೂ ತರಿಸಿಲ್ಲ';
+  if(!AMFI.busy){const lg=amfiLogGet().slice(-3);if(lg.length)h+='<div class="muted" style="font-size:11px;margin-top:4px">ಪ್ರಯತ್ನಗಳು: '+lg.map(amfiLogTxt).join(' → ')+'</div>';}
   h+='<div class="muted" style="font-size:12px;margin-top:4px">ಹೊಸ ದಿನಗಳ XIRR ಅನ್ನು app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ (ಟೇಬಲ್‌ನಲ್ಲಿ ≈ ಜೊತೆ).</div>';
   return h+'<div class="acts" style="margin-top:8px"><button class="btn" data-act="amfiNow"'+(AMFI.busy?' disabled':'')+'>ಈಗ ತರಿಸಿ</button><button class="btn ghost" data-act="amfiSetup">ಜೋಡಣೆ</button></div>';
 }
