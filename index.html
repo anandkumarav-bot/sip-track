@@ -1213,7 +1213,7 @@ function rcIdx(svg,ev){
 }
 
 /* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
-const APP_VER='1.8',APP_VER_DATE='30 Dec 2026';
+const APP_VER='1.9',APP_VER_DATE='30 Dec 2026';
 const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
 const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
 function futS(){
@@ -2081,7 +2081,7 @@ function homeView(today){
   h+='<div><span class="lbl">Total returns</span><b>'+(has?money(P.gain):'—')+'</b><small>'+(has?pct(P.gainPct):'')+'</small></div>';
   h+='<div><span class="lbl">1-day returns</span><b>'+(P.hasDay?money(P.day):'—')+'</b><small>'+(P.hasDay?pct(P.dayPct):'')+'</small></div>';
   h+='<div><span class="lbl">Redeemable value</span><b>'+(has?inr(P.red,0):'—')+'</b><small>exit load ಇಲ್ಲದೆ</small></div></div></section>';
-  h+='<div class="chips" style="margin:0 0 4px"><button class="chip" style="border:0;cursor:pointer;'+(P.fresh<P.count&&new Date().getDay()%6?'background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)':'')+'" data-act="tab" data-tab="daily">'+(new Date().getDay()%6?'ಇಂದು NAV ಹಾಕಿದ್ದು '+P.fresh+'/'+P.count:'ಇಂದು market ರಜೆ (ವಾರಾಂತ್ಯ)')+'</button>'+(P.fresh<P.count&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">AMFI ಇಂದಿನ NAV ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ</span>':'')+(P.missing?'<span class="chip st">'+P.missing+' funds ಗೆ NAV ಇಲ್ಲ</span>':'')+'</div>';
+  h+='<div class="chips" style="margin:0 0 4px"><button class="chip" style="border:0;cursor:pointer;'+(P.fresh<P.count&&new Date().getDay()%6?'background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)':'')+'" data-act="tab" data-tab="daily">'+(new Date().getDay()%6?'ಇಂದು NAV ಹಾಕಿದ್ದು '+P.fresh+'/'+P.count:'ಇಂದು market ರಜೆ (ವಾರಾಂತ್ಯ)')+'</button>'+(P.fresh<P.count&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">'+amfiChipNote()+'</span>':'')+(P.missing?'<span class="chip st">'+P.missing+' funds ಗೆ NAV ಇಲ್ಲ</span>':'')+'</div>';
   h+='<div class="sec"><h2>ಎಷ್ಟು ಸಮಯ ಆಯ್ತು · Since first SIP</h2></div>'+sinceBlock(P.since,P.first);
   if(has){
     h+='<div class="sec"><h2>Long term / Short term</h2></div><div class="scroll"><table class="tbl"><thead><tr><th></th><th>Long term<br><small>&gt; 1 year</small></th><th>Short term<br><small>&lt; 1 year</small></th></tr></thead><tbody>';
@@ -2111,7 +2111,7 @@ function dailyView(today){
   const done=S.funds.filter(g=>(S.navs[g.id]||{})[date]!=null).length;
   let h='<p class="muted lead">Fund ಆರಿಸಿ, ಇಂದಿನ <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.</p>'+syncLine()+amfiCard();
   if(UI.saved)h+='<div class="notice">'+(SVF?'<b class="neg">'+SVMSG+'</b><br>':'')+UI.saved+'</div>';
-  h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+(date===today?'ಇಂದು':fmtDate(date))+' ಹಾಕಿದ್ದು '+done+'/'+S.funds.length+'</span>'+(date===today&&done<S.funds.length&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">AMFI ಇಂದಿನ NAV ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ</span>':'')+'</div>';
+  h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+(date===today?'ಇಂದು':fmtDate(date))+' ಹಾಕಿದ್ದು '+done+'/'+S.funds.length+'</span>'+(date===today&&done<S.funds.length&&amfiLinked().length?'<span class="muted" style="font-size:12px;align-self:center">'+amfiChipNote()+'</span>':'')+'</div>';
   h+='<div class="dfrow"><div><label class="f" for="dDate">Date</label><input type="date" id="dDate" value="'+date+'" max="'+today+'"></div><div><label class="f" for="dFund">Fund · ಆಯ್ಕೆ</label><select id="dFund">'+fundOptions(f.id,g=>(S.navs[g.id]||{})[date]!=null)+'</select></div></div>';
   h+='<div class="grid2"><div><label class="f" for="dNav">Current NAV</label><input class="go" id="dNav" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="45.1234" value="'+(nm[date]!=null?nm[date]:'')+'"></div>';
   h+='<div><label class="f" for="dX">XIRR % (ಬೇಕಿದ್ದರೆ)</label><input class="go" id="dX" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="14.25" value="'+(xm[date]!=null?xm[date]:'')+'"></div></div>';
@@ -2615,6 +2615,12 @@ function amfiLogTxt(x){
   const lab=m?('ಮುಗಿಯಿತು'+(/^err/.test(m[1])?' ⚠':(+m[1]?' (+'+m[1]+')':''))):(map[x.e]||esc(x.e));
   return esc(tm)+' '+lab;
 }
+/* Some people type, on date D, the NAV their broker app shows that morning = the NAV published for the previous working day.
+   Such a fund is stored with amfi.lag=1: AMFI's NAV dated d is then filed under the next day (Sundays skipped), so the row of today holds yesterday's published NAV. */
+function dAdd(iso,n){const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+n);return isoOf(d);}
+function amfiNext(d){let n=dAdd(d,1);if(new Date(n+'T00:00:00').getDay()===0)n=dAdd(n,1);return n;}
+const amfiLagOn=()=>amfiLinked().some(f=>f.amfi.lag===1);
+const amfiChipNote=()=>amfiLagOn()?'ಇಂದಿನ ಸಾಲು = ನಿನ್ನೆಯ AMFI NAV, ಬೆಳಿಗ್ಗೆ ತಾನೇ ಬರುತ್ತದೆ':'AMFI ಇಂದಿನ NAV ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ';
 async function amfiGet(path){
   const ac=typeof AbortController==='function'?new AbortController():null,t=setTimeout(()=>{if(ac)ac.abort();},25000);
   try{
@@ -2652,12 +2658,14 @@ function amfiFromFill(f){
   ds.sort();return ds[0]||amfiFrom(f);
 }
 async function amfiFund(f,today,S0,fill){
-  const from=fill?amfiFromFill(f):amfiFrom(f);
+  const from=fill?amfiFromFill(f):amfiFrom(f),lag=f.amfi.lag===1;
   if(from>today)return{added:0,last:C.lastKey(S.navs[f.id]||{})};
-  const rows=await amfiHistory(f.amfi.code,from,today);
+  const raw=await amfiHistory(f.amfi.code,lag?dAdd(from,-5):from,today);
+  const rows=lag?raw.map(r=>[amfiNext(r[0]),r[1]]).filter(r=>r[0]>=from&&r[0]<=today):raw;
   if(S!==S0)return{added:0,last:null};
   let svc=null;
-  if(!rows.length){try{const j=await amfiGet('/mf/'+encodeURIComponent(f.amfi.code)+'/latest');const x=j&&Array.isArray(j.data)&&j.data[0];svc=x?amfiIso(x.date):null;}catch(e){}}
+  if(raw.length)svc=raw.reduce((a,r)=>r[0]>a?r[0]:a,'');
+  else{try{const j=await amfiGet('/mf/'+encodeURIComponent(f.amfi.code)+'/latest');const x=j&&Array.isArray(j.data)&&j.data[0];svc=x?amfiIso(x.date):null;}catch(e){}}
   if(S!==S0)return{added:0,last:null};
   const nm=S.navs[f.id]||(S.navs[f.id]={});let added=0,last=null;
   rows.sort((a,b)=>a[0]<b[0]?-1:1).forEach(r=>{
@@ -2665,6 +2673,12 @@ async function amfiFund(f,today,S0,fill){
     if(!last||r[0]>last)last=r[0];
   });
   return{added,last:last||C.lastKey(nm),svc:svc||last};
+}
+async function amfiVerify(f){
+  if(f.amfi.lag===0||f.amfi.lag===1)return true;
+  let c=null;try{c=await amfiCompare(f,f.amfi.code);}catch(e){}
+  if(c&&(c.state==='match'||c.state==='none')){f.amfi.lag=c.lag===1?1:0;if(c.date)f.amfi.chk={d:c.date,a:c.amfi,m:c.mine,s:c.state,l:f.amfi.lag};persist(()=>Store.saveFund(f));return true;}
+  return false;
 }
 async function amfiRun(manual,fill){
   if(AMFI.busy&&Date.now()-(AMFI.since||0)>8*60*1000){AMFI.busy=false;amfiLog('stale');}
@@ -2674,11 +2688,12 @@ async function amfiRun(manual,fill){
   if(!fs.length){if(manual){toast('ಮೊದಲು funds ಅನ್ನು AMFI ಗೆ ಜೋಡಿಸಿ');amfiSetupSheet();}return;}
   if(navigator.onLine===false){if(manual)toast('Internet ಇಲ್ಲ');return;}
   AMFI.busy=true;AMFI.since=Date.now();amfiLog(manual?'startm':'start');amfiPaint();
-  const today=C.todayStr(),S0=S;let added=0,ok=0,newest=null,svcNew=null;const errs=[];
+  const today=C.todayStr(),S0=S;let added=0,ok=0,newest=null,svcNew=null;const errs=[],unv=[];
   for(const f of fs){
-    try{const r=await amfiFund(f,today,S0,fill);added+=r.added;ok++;if(r.last&&(!newest||r.last>newest))newest=r.last;if(r.svc&&(!svcNew||r.svc>svcNew))svcNew=r.svc;}
+    try{if(!(await amfiVerify(f))){unv.push(f.name);continue;}const r=await amfiFund(f,today,S0,fill);added+=r.added;ok++;if(r.last&&(!newest||r.last>newest))newest=r.last;if(r.svc&&(!svcNew||r.svc>svcNew))svcNew=r.svc;}
     catch(e){errs.push(f.name+': '+(e&&e.message?e.message:e));}
   }
+  if(unv.length)errs.push(unv.length+' fund ಗಳ AMFI ಜೋಡಣೆ ನಿಮ್ಮ NAV ಜೊತೆ ಹೊಂದುತ್ತಿಲ್ಲ, ಏನೂ ಸೇರಿಸಿಲ್ಲ. ಕೆಳಗಿನ "NAV ಹೋಲಿಸಿ ಸ್ವಯಂ ಜೋಡಿಸಿ" ಒತ್ತಿ.');
   if(added&&Store.mode==='local'&&S===S0)persist(()=>Store.saveLocal());
   AMFI.busy=false;
   AMFI.res={t:Date.now(),added:added,ok:ok,total:fs.length,newest:newest,svc:svcNew,err:errs.slice(0,3)};
@@ -2711,18 +2726,21 @@ function amfiInner(){
     if(r.svc&&!r.added&&!(r.err&&r.err.length))h+='<br><span class="muted" style="font-size:12px">ಸೇವೆಯಲ್ಲಿ (mfapi.in) ಇರುವ ಇತ್ತೀಚಿನ NAV: '+esc(fmtDate(r.svc))+'</span>';
     if(r.err&&r.err.length)h+='<br><span class="neg">⚠ '+esc(r.err.join(' | ').slice(0,220))+'</span>';
     const td0=C.todayStr();
-    if(r.newest&&r.newest<td0&&!(r.err&&r.err.length)){const dw=new Date().getDay();h+='<br><span class="muted" style="font-size:12px">⏳ '+(dw===0||dw===6?'ಇಂದು ವಾರಾಂತ್ಯ, NAV ಪ್ರಕಟವಾಗುವುದಿಲ್ಲ. ಮುಂದಿನ ಕೆಲಸದ ದಿನ ಬರುತ್ತದೆ.':'ಇಂದಿನ ('+esc(fmtDate(td0))+') NAV ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ. AMFI ಸಾಮಾನ್ಯವಾಗಿ ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ, ಆಗ ತಾನೇ ಬರುತ್ತದೆ (ರಜೆ ದಿನ ಬರುವುದಿಲ್ಲ).')+'</span>';}
+    if(amfiLagOn()&&r.newest&&r.newest<td0&&!(r.err&&r.err.length)){const dw=new Date().getDay();h+='<br><span class="muted" style="font-size:12px">⏳ '+(dw===0?'ಇಂದು ಭಾನುವಾರ, ಸಾಲು ಇರುವುದಿಲ್ಲ.':'ಇಂದಿನ ('+esc(fmtDate(td0))+') ಸಾಲಿಗೆ ನಿನ್ನೆಯ AMFI NAV ಬೇಕು. ಅದು ಸೇವೆಗೆ ಬಂದ ಕೂಡಲೇ ತಾನೇ ತುಂಬುತ್ತದೆ.')+'</span>';}
+    else if(r.newest&&r.newest<td0&&!(r.err&&r.err.length)){const dw=new Date().getDay();h+='<br><span class="muted" style="font-size:12px">⏳ '+(dw===0||dw===6?'ಇಂದು ವಾರಾಂತ್ಯ, NAV ಪ್ರಕಟವಾಗುವುದಿಲ್ಲ. ಮುಂದಿನ ಕೆಲಸದ ದಿನ ಬರುತ್ತದೆ.':'ಇಂದಿನ ('+esc(fmtDate(td0))+') NAV ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ. AMFI ಸಾಮಾನ್ಯವಾಗಿ ರಾತ್ರಿ ಪ್ರಕಟಿಸುತ್ತದೆ, ಆಗ ತಾನೇ ಬರುತ್ತದೆ (ರಜೆ ದಿನ ಬರುವುದಿಲ್ಲ).')+'</span>';}
   }else h+='<br>ಇನ್ನೂ ತರಿಸಿಲ್ಲ';
   if(!AMFI.busy){const lg=amfiLogGet().slice(-3);if(lg.length)h+='<div class="muted" style="font-size:11px;margin-top:4px">ಪ್ರಯತ್ನಗಳು: '+lg.map(amfiLogTxt).join(' → ')+'</div>';}
   h+='<div class="muted" style="font-size:12px;margin-top:4px">ಹೊಸ ದಿನಗಳ XIRR ಅನ್ನು app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ (ಟೇಬಲ್‌ನಲ್ಲಿ ≈ ಜೊತೆ).</div>';
+  if(!AMFI.busy&&!AMFI.rm&&amfiLinked().some(f=>f.amfi.lag===undefined))h+='<div class="acts" style="margin-top:8px"><button class="btn soft block" data-act="amfiRematch">🔎 NAV ಹೋಲಿಸಿ ಸರಿಯಾದ plan ಸ್ವಯಂ ಜೋಡಿಸಿ</button></div>';
   return h+'<div class="acts" style="margin-top:8px"><button class="btn" data-act="amfiNow"'+(AMFI.busy?' disabled':'')+'>ಈಗ ತರಿಸಿ</button><button class="btn ghost" data-act="amfiSetup">ಜೋಡಣೆ</button></div>';
 }
 function amfiCard(){return S.funds.length&&!Demo.on?'<div class="notice" id="amfiCard">'+amfiInner()+'</div>':'';}
 function amfiPaint(){const el=$('#amfiCard');if(el)el.innerHTML=amfiInner();}
 function amfiSetupSheet(){
   const rows=S.funds.map(f=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25)"><div style="min-width:0"><b>'+esc(f.name)+'</b><div class="muted" style="font-size:12px;overflow-wrap:anywhere">'+(f.amfi&&f.amfi.code?'✓ '+esc(f.amfi.name||'')+' ('+esc(f.amfi.code)+')'+amfiChkLine(f):'ಜೋಡಿಸಿಲ್ಲ')+'</div></div><button class="btn soft" data-amf="'+esc(f.id)+'">'+(f.amfi&&f.amfi.code?'ಬದಲಿಸಿ':'ಜೋಡಿಸಿ')+'</button></div>').join('');
-  const s=openSheet('<h3>AMFI ಜೋಡಣೆ</h3><p class="muted" style="margin:0 0 6px">ಪ್ರತಿ fund ಗೆ AMFI ಯ ಸರಿಯಾದ scheme (Direct/Regular ಮತ್ತು Growth ಗಮನಿಸಿ) ಒಮ್ಮೆ ಆರಿಸಿದರೆ ಸಾಕು. ಆಮೇಲೆ app ತೆರೆದಾಗ ಇಂಟರ್ನೆಟ್ ಇದ್ದರೆ NAV ತಾನಾಗಿ ಬರುತ್ತದೆ.</p>'+rows+(amfiLinked().length?'<button class="btn soft block" id="amFill" type="button" style="margin-top:10px">ಬಿಟ್ಟುಹೋದ ಹಳೆಯ ದಿನಗಳನ್ನು ತುಂಬಿ</button>':'')+'<div class="acts" style="margin-top:10px"><button class="btn" id="amDone">ಮುಗಿಯಿತು</button></div>');
+  const s=openSheet('<h3>AMFI ಜೋಡಣೆ</h3><p class="muted" style="margin:0 0 6px">ಪ್ರತಿ fund ಗೆ AMFI ಯ ಸರಿಯಾದ scheme (Direct/Regular ಮತ್ತು Growth ಗಮನಿಸಿ) ಒಮ್ಮೆ ಆರಿಸಿದರೆ ಸಾಕು. ಆಮೇಲೆ app ತೆರೆದಾಗ ಇಂಟರ್ನೆಟ್ ಇದ್ದರೆ NAV ತಾನಾಗಿ ಬರುತ್ತದೆ.</p>'+rows+(S.funds.length?'<button class="btn soft block" id="amAuto" type="button" style="margin-top:10px">🔎 NAV ಹೋಲಿಸಿ ಎಲ್ಲ funds ಸ್ವಯಂ ಮರುಜೋಡಿಸಿ</button>':'')+(amfiLinked().length?'<button class="btn soft block" id="amFill" type="button" style="margin-top:10px">ಬಿಟ್ಟುಹೋದ ಹಳೆಯ ದಿನಗಳನ್ನು ತುಂಬಿ</button>':'')+'<div class="acts" style="margin-top:10px"><button class="btn" id="amDone">ಮುಗಿಯಿತು</button></div>');
   s.querySelectorAll('[data-amf]').forEach(b=>{b.onclick=()=>amfiLinkSheet(b.dataset.amf);});
+  if($('#amAuto',s))$('#amAuto',s).onclick=()=>{closeSheet();amfiRematch();};
   if($('#amFill',s))$('#amFill',s).onclick=()=>{closeSheet();confirmSheet('ಬಿಟ್ಟುಹೋದ ದಿನಗಳನ್ನು ತುಂಬಬೇಕೇ?','ಮೊದಲ SIP ದಿನದಿಂದ ಇಂದಿನವರೆಗೆ ನಿಮ್ಮಲ್ಲಿ ಇಲ್ಲದ ದಿನಗಳ NAV ಅನ್ನು AMFI ಯಿಂದ ಸೇರಿಸುತ್ತದೆ. ನೀವು ಹಾಕಿದ ಯಾವ NAV ಯೂ ಬದಲಾಗುವುದಿಲ್ಲ. ಮೊದಲು Backup ತೆಗೆದಿಡುವುದು ಒಳ್ಳೆಯದು.','ಹೌದು, ತುಂಬಿ',()=>amfiRun(true,true));};
   $('#amDone',s).onclick=()=>{closeSheet();if(amfiLinked().length)amfiRun(true);else render(false);};
 }
@@ -2732,22 +2750,69 @@ async function amfiCompare(f,code){
   const keys=Object.keys(nm).filter(k=>+nm[k]>0).sort();
   if(!keys.length)return{state:'none'};
   const last=keys[keys.length-1];
-  const d=new Date(last+'T00:00:00');d.setDate(d.getDate()-14);const from=isoOf(d);
-  const rows=await amfiHistory(code,from,last);
+  const rows=await amfiHistory(code,dAdd(last,-21),last);
   const m={};rows.forEach(r=>{m[r[0]]=r[1];});
-  for(let i=keys.length-1;i>=0&&keys[i]>=from;i--){
-    const k=keys[i];
-    if(m[k]){
-      const a=m[k],b=+nm[k],diff=Math.abs(a-b),rel=diff/b;
-      return{state:(diff<=Math.max(0.006,0.0003*b))?'match':(rel<=0.02?'near':'differ'),date:k,amfi:a,mine:b,rel:rel};
-    }
-  }
-  return{state:'nodate',last:last};
+  const ds=rows.map(r=>r[0]).sort();
+  const at=(k,lag)=>{if(!lag)return m[k]==null?null:{d:k,v:m[k]};let b=null;ds.forEach(d=>{if(d<k)b=d;});return b&&b>=dAdd(k,-7)?{d:b,v:m[b]}:null;};
+  const test=lag=>{const out=[];for(let i=keys.length-1;i>=0&&keys[i]>=dAdd(last,-14)&&out.length<6;i--){const k=keys[i],x=at(k,lag);if(!x)continue;const b=+nm[k],diff=Math.abs(x.v-b);out.push({k:k,d:x.d,a:x.v,b:b,rel:diff/b,ok:diff<=Math.max(0.006,0.0003*b)});}return out;};
+  const t0=test(0),t1=test(1),n0=t0.filter(x=>x.ok).length,n1=t1.filter(x=>x.ok).length;
+  const lag=n1>n0?1:0,t=lag?t1:t0,n=lag?n1:n0;
+  if(!t.length)return{state:'nodate',last:last};
+  const x=t[0];
+  return{state:(x.ok||(n>=2&&n>=t.length/2))?'match':(x.rel<=0.02?'near':'differ'),lag:lag,date:x.k,adate:x.d,amfi:x.a,mine:x.b,rel:x.rel,n:n,of:t.length};
 }
 function amfiChkLine(f){
   const c=f.amfi&&f.amfi.chk;if(!c||!c.d)return'';
   const t=fmtDate(c.d)+': '+(+c.a).toFixed(4);
-  return c.s==='match'?'<br><span class="pos">NAV ಹೊಂದುತ್ತದೆ ✓ ('+esc(t)+')</span>':'<br><span class="neg">⚠ NAV ಸಮನಲ್ಲ ('+esc(t)+' · ನಿಮ್ಮದು '+(+c.m).toFixed(4)+')</span>';
+  return c.s==='match'?'<br><span class="pos">NAV ಹೊಂದುತ್ತದೆ ✓ ('+esc(t)+')</span>'+(c.l===1?'<br><span class="muted" style="font-size:12px">ನಿಮ್ಮ ಸಾಲಿನ NAV = ಹಿಂದಿನ ಕೆಲಸದ ದಿನದ AMFI NAV</span>':''):'<br><span class="neg">⚠ NAV ಸಮನಲ್ಲ ('+esc(t)+' · ನಿಮ್ಮದು '+(+c.m).toFixed(4)+')</span>';
+}
+async function amfiSearchList(q){
+  const w=String(q).split(/\s+/).filter(Boolean);let list=[];
+  for(let n=w.length;n>=Math.min(2,w.length);n--){
+    list=await amfiGet('/mf/search?q='+encodeURIComponent(w.slice(0,n).join(' ')));
+    if(Array.isArray(list)&&list.length)break;
+  }
+  return Array.isArray(list)?list:[];
+}
+async function amfiRematch(){
+  if(Demo.on)return toast('Demo ನಲ್ಲಿ ಆಗುವುದಿಲ್ಲ');
+  if(AMFI.rm||AMFI.busy)return;
+  if(!S.funds.length)return;
+  if(navigator.onLine===false)return toast('Internet ಇಲ್ಲ');
+  AMFI.rm=true;amfiPaint();
+  const s=openSheet('<h3>NAV ಹೋಲಿಸಿ ಮರುಜೋಡಣೆ</h3><p class="muted" style="margin:0 0 6px">ಪ್ರತಿ fund ಗೆ AMFI ಯ Growth plan ಗಳನ್ನು ನಿಮ್ಮ ಹಾಕಿದ NAV ಜೊತೆ ಹೋಲಿಸಿ, ಹೊಂದಿದ್ದನ್ನು ಮಾತ್ರ ಜೋಡಿಸುತ್ತದೆ. ಹೊಂದದಿದ್ದರೆ ಹಳೆಯ ಜೋಡಣೆ ಹಾಗೇ ಇರುತ್ತದೆ.</p><div id="rmBody"></div>');
+  const body=$('#rmBody',s),out=[],bad=/idcw|dividend|bonus|payout|reinvest/i;
+  const paint=(msg)=>{body.innerHTML=out.map(o=>'<div style="padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25)"><b>'+esc(o.f.name)+'</b><br>'+o.t+'</div>').join('')+(msg?'<p class="muted">'+msg+'</p>':'');};
+  const S0=S;let ok=0;
+  for(let i=0;i<S0.funds.length;i++){
+    const f=S0.funds[i];paint('ಹೋಲಿಸುತ್ತಿದೆ '+(i+1)+'/'+S0.funds.length+'…');
+    try{
+      let list=await amfiSearchList(f.name.replace(/\s+/g,' ').trim());
+      let cand=list.filter(x=>/growth/i.test(x.schemeName||'')&&!bad.test(x.schemeName||''));
+      cand=cand.map((x,j)=>({x:x,j:j,k:/direct/i.test(x.schemeName)?0:1})).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.x).slice(0,6);
+      let hit=null,near=null;
+      for(const c of cand){
+        let r;try{r=await amfiCompare(f,String(c.schemeCode));}catch(e){continue;}
+        if(r.state==='match'){hit={c:c,r:r};break;}
+        if(r.state==='near'&&(!near||r.rel<near.r.rel))near={c:c,r:r};
+      }
+      if(S!==S0)break;
+      if(hit){
+        f.amfi={code:String(hit.c.schemeCode),name:hit.c.schemeName,lag:hit.r.lag===1?1:0,chk:{d:hit.r.date,a:hit.r.amfi,m:hit.r.mine,s:'match',l:hit.r.lag===1?1:0}};
+        persist(()=>Store.saveFund(f));ok++;
+        out.push({f:f,t:'<span class="pos">✓ '+esc(hit.c.schemeName)+'</span><br><span class="muted" style="font-size:12px">code '+esc(hit.c.schemeCode)+' · NAV ಹೊಂದುತ್ತದೆ'+(hit.r.lag===1?' · ನಿಮ್ಮ ಸಾಲು = ಹಿಂದಿನ ಕೆಲಸದ ದಿನದ NAV':'')+'</span>'});
+      }else{
+        out.push({f:f,t:'<span class="neg">⚠ ಯಾವ plan ವೂ ಹೊಂದಲಿಲ್ಲ'+(near?' (ಹತ್ತಿರದ್ದು: '+esc(near.c.schemeName)+', ವ್ಯತ್ಯಾಸ '+(near.r.rel*100).toFixed(1)+'%)':'')+'.</span><br><span class="muted" style="font-size:12px">ಹಳೆಯ ಜೋಡಣೆ ಹಾಗೇ ಇದೆ. "AMFI ಜೋಡಣೆ" ನಲ್ಲಿ ಕೈಯಾರೆ ಆರಿಸಿ.</span>'});
+      }
+    }catch(e){
+      out.push({f:f,t:'<span class="neg">⚠ ಆಗಲಿಲ್ಲ: '+esc(e&&e.message?e.message:e)+'</span>'});
+    }
+  }
+  AMFI.rm=false;
+  paint('');
+  body.insertAdjacentHTML('beforeend','<p style="margin:10px 0 0"><b>'+ok+'/'+S0.funds.length+'</b> funds ಜೋಡಿಸಲಾಯಿತು.</p><div class="acts" style="margin-top:10px"><button class="btn" id="rmDone">ಮುಗಿಯಿತು, NAV ತರಿಸಿ</button></div>');
+  const d=$('#rmDone',s);if(d)d.onclick=()=>{closeSheet();amfiRun(true);};
+  amfiPaint();
 }
 function amfiLinkSheet(fid){
   const f=find(fid);if(!f)return;
@@ -2761,7 +2826,7 @@ function amfiLinkSheet(fid){
     res.querySelectorAll('[data-code]').forEach(b=>{b.onclick=()=>pick(b.dataset.code,b.dataset.nm);});
   };
   const doLink=(code,nm,c)=>{
-    f.amfi={code:String(code),name:nm};if(c&&c.date)f.amfi.chk={d:c.date,a:c.amfi,m:c.mine,s:c.state};
+    f.amfi={code:String(code),name:nm,lag:(c&&c.lag===1)?1:0};if(c&&c.date)f.amfi.chk={d:c.date,a:c.amfi,m:c.mine,s:c.state,l:f.amfi.lag};
     persist(()=>Store.saveFund(f));toast(c&&c.state==='match'?'✓ ಜೋಡಿಸಲಾಯಿತು · NAV ಹೊಂದುತ್ತದೆ':'✓ ಜೋಡಿಸಲಾಯಿತು');amfiSetupSheet();
   };
   const pick=async(code,nm)=>{
@@ -2769,7 +2834,7 @@ function amfiLinkSheet(fid){
     let c;try{c=await amfiCompare(f,String(code));}catch(e){c={state:'error'};}
     if(c.state==='near'||c.state==='differ'){
       const pct=(c.rel*100).toFixed(c.rel<0.01?2:1);
-      res.innerHTML='<div class="notice" style="margin:0 0 8px"><b>'+(c.state==='near'?'⚠ ಹತ್ತಿರವಿದೆ, ಆದರೆ ಸಮನಲ್ಲ':'❌ NAV ಹೊಂದುತ್ತಿಲ್ಲ')+'</b><br>'+esc(nm)+'<br>'+esc(fmtDate(c.date))+': AMFI <b>'+c.amfi.toFixed(4)+'</b> · ನಿಮ್ಮದು <b>'+c.mine.toFixed(4)+'</b> (ವ್ಯತ್ಯಾಸ '+pct+'%)<br><span class="muted" style="font-size:12px">'+(c.state==='near'?'Direct ಮತ್ತು Regular plan ಗಳ NAV ಸ್ವಲ್ಪ ಬೇರೆ ಇರುತ್ತದೆ; ನೀವು SIP ಮಾಡುತ್ತಿರುವ plan ಬೇರೆ ಇರಬಹುದು.':'ಬಹುಶಃ ತಪ್ಪು plan (Growth ಬದಲು IDCW, ಅಥವಾ ಬೇರೆ fund). ಬೇರೆ ಒಂದನ್ನು ಆರಿಸಿ.')+'</span></div><div class="acts"><button class="btn ghost" id="amOther">ಬೇರೆ plan ನೋಡಿ</button><button class="btn soft" id="amKeep">ಇದನ್ನೇ ಜೋಡಿಸಿ</button></div>';
+      res.innerHTML='<div class="notice" style="margin:0 0 8px"><b>'+(c.state==='near'?'⚠ ಹತ್ತಿರವಿದೆ, ಆದರೆ ಸಮನಲ್ಲ':'❌ NAV ಹೊಂದುತ್ತಿಲ್ಲ')+'</b><br>'+esc(nm)+'<br>'+esc(fmtDate(c.adate||c.date))+': AMFI <b>'+c.amfi.toFixed(4)+'</b> · ನಿಮ್ಮದು <b>'+c.mine.toFixed(4)+'</b> (ವ್ಯತ್ಯಾಸ '+pct+'%)<br><span class="muted" style="font-size:12px">'+(c.state==='near'?'Direct ಮತ್ತು Regular plan ಗಳ NAV ಸ್ವಲ್ಪ ಬೇರೆ ಇರುತ್ತದೆ; ನೀವು SIP ಮಾಡುತ್ತಿರುವ plan ಬೇರೆ ಇರಬಹುದು.':'ಬಹುಶಃ ತಪ್ಪು plan (Growth ಬದಲು IDCW, ಅಥವಾ ಬೇರೆ fund). ಬೇರೆ ಒಂದನ್ನು ಆರಿಸಿ.')+'</span></div><div class="acts"><button class="btn ghost" id="amOther">ಬೇರೆ plan ನೋಡಿ</button><button class="btn soft" id="amKeep">ಇದನ್ನೇ ಜೋಡಿಸಿ</button></div>';
       $('#amOther',s).onclick=()=>showList(cur);$('#amKeep',s).onclick=()=>doLink(code,nm,c);return;
     }
     doLink(code,nm,c);
@@ -3398,6 +3463,7 @@ const ACT={
   addFunds(){addFundsSheet();},
   modFund(){const f=find(UI.dFund);if(f)fundSettingsSheet(f.id);},
   amfiNow(){amfiRun(true);},
+  amfiRematch(){amfiRematch();},
   updNow(){updCheck('manual');},
   amfiSetup(){amfiSetupSheet();},
   delDaily(){
