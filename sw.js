@@ -2,7 +2,7 @@
    everything else is cache-first. Bump VERSION to force an update.
    It reads ONLY its own cache (never caches.match across all caches), so an older app's cached files on the same github.io address can never be served by mistake.
    Cache names start with "mfa-" and cleanup touches only those, so other apps on the same github.io address are never affected. */
-const VERSION='6',CORE='mfa-core-'+VERSION,FONTS='mfa-fonts-v1';
+const VERSION='7',CORE='mfa-core-'+VERSION,FONTS='mfa-fonts-v1';
 const SHELL=['./','./index.html','./mfa.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png'];
 const own=r=>caches.open(CORE).then(c=>c.match(r));
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});

@@ -206,7 +206,7 @@ svg.sc{width:100%;height:auto;display:block}svg.sc text{font:10.5px var(--font);
 .fkey{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;margin:6px 0}.fkey b{color:var(--accent)}
 .db .hl .dt{flex:1;height:12px;position:relative;border-radius:3px;background:color-mix(in srgb,var(--muted) 10%,transparent)}.dt i{position:absolute;top:0;bottom:0}.dt i.p{background:var(--blue);border-radius:0 4px 4px 0}.dt i.n{background:var(--c2);border-radius:4px 0 0 4px}.dt u{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
 .pb .pbr{margin:10px 0}.pbl{display:flex;align-items:center;gap:8px;margin-top:3px}.pbl .pk{width:78px;flex:none;font-size:11.5px;color:var(--muted)}.pbl .pt{flex:1;height:9px;border-radius:3px;background:color-mix(in srgb,var(--muted) 12%,transparent);overflow:hidden}.pbl .pt i{display:block;height:100%;border-radius:0 4px 4px 0}.pbl b{min-width:62px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
-.act4{grid-template-columns:1fr 1fr}.act4 [data-act=saveDaily]{grid-column:1/-1;order:-1}.act4 [data-act=delDaily]{grid-column:1/-1;margin-top:14px}.chip{font-size:12.5px}.tab{font-size:12px}
+.act4{grid-template-columns:1fr 1fr}.act4 [data-act=saveDaily],.act4 [data-act=delDaily]{order:-1}.chip{font-size:12.5px}.tab{font-size:12px}
 </style>
 </head>
 <body>
@@ -1213,7 +1213,7 @@ function rcIdx(svg,ev){
 }
 
 /* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
-const APP_VER='1.9',APP_VER_DATE='30 Dec 2026';
+const APP_VER='1.9.1',APP_VER_DATE='1 Jan 2027';
 const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
 const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
 function futS(){
