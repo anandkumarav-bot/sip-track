@@ -410,6 +410,22 @@ const Calc=(function(){
     return out;
   }
   function monthEnd(k){const d=new Date(Date.UTC(+k.slice(0,4),+k.slice(5,7),0)).getUTCDate();return k+'-'+(d<10?'0':'')+d;}
+  /* f.sipHist=[{ym,amt,prev}]: the usual monthly SIP counts amt from month ym on (0 = SIP stopped); prev = the amount before the first change */
+  function ymPrev(k){const y=+k.slice(0,4),mo=+k.slice(5,7);return mo===1?(y-1)+'-12':y+'-'+(mo-1<10?'0':'')+(mo-1);}
+  function sipHistSorted(f){return(f.sipHist||[]).slice().sort((a,b)=>a.ym<b.ym?-1:a.ym>b.ym?1:0);}
+  function sipPlan(f,k){
+    const h=sipHistSorted(f);
+    if(!h.length)return +f.sipAmount>0?+f.sipAmount:0;
+    let v=null;h.forEach(x=>{if(x.ym<=k)v=+x.amt;});
+    if(v==null)v=+h[0].prev||0;
+    return v>0?v:0;
+  }
+  function sipStopYm(f){
+    if(f.sipAmount!==0)return null;
+    const h=sipHistSorted(f);let z=null;
+    for(let i=h.length-1;i>=0;i--){if(+h[i].amt===0)z=h[i].ym;else break;}
+    return z;
+  }
   function analysis(funds,navs,xirrMaps,today){
     const A={base:null,months:[],funds:[],total:null,variance:null,ym:today.slice(0,7)};
     const ser={};funds.forEach(f=>{ser[f.id]=series(f,navs[f.id]||{});});
@@ -489,11 +505,12 @@ const Calc=(function(){
         const lots=f.lots||[];if(!lots.length)return;
         const fk=lots.reduce((a,l)=>l.date<a?l.date:a,lots[0].date).slice(0,7);
         const std=+f.sipAmount>0?+f.sipAmount:null,act=lm.per[f.id].inv;
-        const ms=L.months.filter(m=>m.ym>=fk&&m.ym<=lm.ym);
-        const el=ms.length,iv=ms.filter(m=>m.per[f.id].inv>0).length,ca=ms.reduce((a,m)=>a+m.per[f.id].inv,0);
+        const sz=sipStopYm(f),endY=(sz&&sz<=lm.ym)?ymPrev(sz):lm.ym;
+        const ms=L.months.filter(m=>m.ym>=fk&&m.ym<=endY);
+        const el=ms.length,iv=ms.filter(m=>m.per[f.id].inv>0).length,ca=ms.reduce((a,m)=>a+m.per[f.id].inv,0),cs=ms.reduce((a,m)=>a+sipPlan(f,m.ym),0);
         rows.push({id:f.id,name:f.name,std:std,act:act,v:std!=null?act-std:null,vPct:std>0?(act-std)/std*100:null,
           elapsed:el,invested:iv,missed:el-iv,consistency:el>0?iv/el*100:null,
-          cumStd:std!=null?std*el:null,cumAct:ca,cumV:std!=null?ca-std*el:null});
+          cumStd:std!=null?cs:null,cumAct:ca,cumV:std!=null?ca-cs:null});
       });
       const t={std:0,act:0,cumStd:0,cumAct:0,n:0};
       rows.forEach(r=>{if(r.std!=null){t.std+=r.std;t.act+=r.act;t.cumStd+=r.cumStd;t.cumAct+=r.cumAct;t.n++;}});
@@ -561,7 +578,7 @@ const Calc=(function(){
   function fcPathG(v0,sip,g,n,step){const a=[v0];let v=v0;for(let t=1;t<=n;t++){v=(v+sip*fcStepF(step,t))*(1+g);a.push(v);}return a;}
   function fcPath(v0,sip,R,n,step){return fcPathG(v0,sip,fcMg(R),n,step);}
   function fcInv(i0,sip,n,step){const a=[i0];let v=i0;for(let t=1;t<=n;t++){v+=sip*fcStepF(step,t);a.push(v);}return a;}
-  function fcSip(f){const s=+f.sipAmount;if(s>0)return s;const l=(f.lots||[]).slice().sort((a,b)=>a.date<b.date?-1:1);return l.length?(+l[l.length-1].amount||0):0;}
+  function fcSip(f){if(f.sipAmount===0)return 0;const s=+f.sipAmount;if(s>0)return s;const l=(f.lots||[]).slice().sort((a,b)=>a.date<b.date?-1:1);return l.length?(+l[l.length-1].amount||0):0;}
   function needSip(v0,R,n,target){const g=fcMg(R),f=Math.pow(1+g,n),A=g===0?n:(f-1)/g*(1+g);return Math.max(0,(target-v0*f)/A);}
   function monthsTo(v0,sip,R,target,step,cap){if(v0>=target)return 0;const g=fcMg(R);let v=v0;for(let t=1;t<=cap;t++){v=(v+sip*fcStepF(step,t))*(1+g);if(v>=target)return t;}return null;}
   function fcRng(seed){let a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
@@ -851,7 +868,7 @@ const Calc=(function(){
           const lots=f.lots||[];if(!lots.length)return;
           const fm=lots.map(l=>ym(l.date)).sort()[0];
           lots.forEach(l=>{if(ym(l.date)===m)act+=l.amount;});
-          if(f.sipAmount>0&&fm<=m)plan+=f.sipAmount;
+          if(fm<=m)plan+=sipPlan(f,m);
         });
         const v=act-plan;
         return{m,plan,act,v,pct:plan>0?v/plan*100:null,partial:m===ym(today)};
@@ -957,13 +974,30 @@ const Calc=(function(){
       tcdf,tinv,pTwo,rca,budget,bridge,pareto,flowsOf,xnpv,xirrFlows,mirr,altValue,sipFV,swpMonths,doubleYears,unitsAt,navAtOrBefore,monthsBetween,endOfMonth};
   })();
 
-  return{SX,d2n,n2d,addDays,addYears,addMonths,todayStr,parseDate,num,round3,lastKey,ymd,fundStats,history,xirrAt,portfolio,ledger,analysis,compare,future};
+  return{SX,d2n,n2d,addDays,addYears,addMonths,todayStr,parseDate,num,round3,lastKey,ymd,fundStats,history,xirrAt,portfolio,ledger,analysis,compare,future,sipPlan,sipStopYm};
 })();
 /*CALC-END*/
 
 (function(){
 'use strict';
 const C=Calc;
+const amfiKeep=a=>a&&a.code?Object.assign({code:String(a.code),name:String(a.name||'')},(a.lag===0||a.lag===1)?{lag:a.lag}:{}):null;
+const histKeep=h=>Array.isArray(h)?h.filter(x=>x&&/^\d{4}-\d{2}$/.test(String(x.ym))&&+x.amt>=0).map(x=>({ym:String(x.ym),amt:+x.amt,prev:+x.prev>=0?+x.prev:0})).slice(0,120):[];
+/* the usual SIP amount changes: from the settings sheet (from this month on) or by entering a new SIP (the newest one becomes the usual amount). The change is remembered per month, so past months keep their old standard. */
+function sipNote(f,amt,k){
+  const old=f.sipAmount==null?null:+f.sipAmount;
+  if(old!==null&&amt!==null&&Math.abs(old-amt)>0.004&&(f.lots||[]).length){
+    f.sipHist=f.sipHist||[];const e=f.sipHist.find(x=>x.ym===k);
+    if(e)e.amt=amt;else f.sipHist.push({ym:k,amt:amt,prev:old});
+  }
+}
+function sipSet(f,amt){sipNote(f,amt,C.todayStr().slice(0,7));f.sipAmount=amt;}
+function sipAuto(f,lot){
+  const kl=lot.date.slice(0,7),last=(f.lots||[]).reduce((a,l)=>l.date>a?l.date:a,'').slice(0,7);
+  if(!last||kl>=last){sipNote(f,lot.amount,kl);f.sipAmount=lot.amount;}else if(f.sipAmount==null)f.sipAmount=lot.amount;
+  f.lots.push(lot);
+}
+
 const $=(s,r)=>(r||document).querySelector(s);
 const $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1022,7 +1056,7 @@ const Store={
   q(id,fn){const p=(this.chains[id]||Promise.resolve()).catch(()=>{}).then(fn);this.chains[id]=p;return p;},
   saveLocal(){if(Demo.on)return;try{localStorage.setItem('sip.v2',JSON.stringify({funds:S.funds,navs:S.navs,xirr:S.xirr}));SVF=false;}catch(e){SVF=true;throw e;}},
   loadLocal(){try{const r=localStorage.getItem('sip.v2');if(r){const d=JSON.parse(r);return{funds:d.funds||[],navs:d.navs||{},xirr:d.xirr||{}};}}catch(e){}return emptyS();},
-  fundDoc(f){return JSON.parse(JSON.stringify({type:'fund',id:f.id,name:f.name,exitDays:f.exitDays==null?0:f.exitDays,sipAmount:f.sipAmount==null?null:f.sipAmount,created:f.created||0,lots:f.lots||[],amfi:f.amfi&&f.amfi.code?{code:String(f.amfi.code),name:String(f.amfi.name||'')}:null}));},
+  fundDoc(f){return JSON.parse(JSON.stringify({type:'fund',id:f.id,name:f.name,exitDays:f.exitDays==null?0:f.exitDays,sipAmount:f.sipAmount==null?null:f.sipAmount,created:f.created||0,lots:f.lots||[],amfi:amfiKeep(f.amfi),sipHist:histKeep(f.sipHist)}));},
   yearDoc(navs,xirr,fid,year){
     const v={},x={},nm=navs[fid]||{},xm=xirr[fid]||{};
     for(const k in nm)if(k.slice(0,4)===String(year))v[k]=nm[k];
@@ -1067,7 +1101,7 @@ function fromDocs(docs){
   docs.forEach(d=>{
     const x=d.data();if(!x)return;
     const c=JSON.parse(JSON.stringify(x));
-    if(c.type==='fund'){funds.push({id:c.id||d.id,name:c.name||'Fund',exitDays:c.exitDays==null?0:c.exitDays,sipAmount:c.sipAmount==null?null:c.sipAmount,created:c.created||0,lots:Array.isArray(c.lots)?c.lots:[],amfi:c.amfi&&c.amfi.code?{code:String(c.amfi.code),name:String(c.amfi.name||'')}:null});}
+    if(c.type==='fund'){funds.push({id:c.id||d.id,name:c.name||'Fund',exitDays:c.exitDays==null?0:c.exitDays,sipAmount:c.sipAmount==null?null:c.sipAmount,created:c.created||0,lots:Array.isArray(c.lots)?c.lots:[],amfi:amfiKeep(c.amfi),sipHist:histKeep(c.sipHist)});}
     else if(c.type==='sync'){sync={lastRun:c.lastRun||null,summary:c.summary||''};}
     else if(c.type==='nav'&&c.fundId){
       const m=navs[c.fundId]||(navs[c.fundId]={});for(const k in(c.v||{}))if(c.v[k]>0)m[k]=c.v[k];
@@ -1100,7 +1134,7 @@ function confirmSheet(title,msg,okLabel,fn){
   $('#cNo',s).onclick=closeSheet;$('#cYes',s).onclick=()=>{closeSheet();fn();};
 }
 function fundOptions(sel,mark){
-  return S.funds.map(f=>'<option value="'+f.id+'"'+(f.id===sel?' selected':'')+'>'+(mark&&mark(f)?'✓ ':'')+esc(f.name)+'</option>').join('');
+  return S.funds.map(f=>'<option value="'+f.id+'"'+(f.id===sel?' selected':'')+'>'+(mark?(mark(f)?'✓ ':(f.sipAmount===0?'⏸ ':'')):'')+esc(f.name)+'</option>').join('');
 }
 function nextAfter(cur,needs){
   const n=S.funds.length;if(n<2)return null;
@@ -1213,7 +1247,7 @@ function rcIdx(svg,ev){
 }
 
 /* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
-const APP_VER='1.9.1',APP_VER_DATE='1 Jan 2027';
+const APP_VER='1.10',APP_VER_DATE='2 Jan 2027';
 const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
 const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
 function futS(){
@@ -1457,7 +1491,7 @@ function insTax(F){
 }
 function insHealth(F,today){
   const A=C.analysis(S.funds,S.navs,S.xirr,today),P=C.portfolio(S.funds,S.navs,today),rows=F.rows.slice().sort((a,b)=>b.v0-a.v0),top=rows[0].v0/F.v0*100;
-  const eff=A.total&&ok(A.total.eff)?A.total.eff:null,days=P.first?Math.max(0,C.d2n(today)-C.d2n(P.first)):0,noSip=S.funds.filter(f=>f.lots.length&&!(+f.sipAmount>0)).length;
+  const eff=A.total&&ok(A.total.eff)?A.total.eff:null,days=P.first?Math.max(0,C.d2n(today)-C.d2n(P.first)):0,noSip=S.funds.filter(f=>f.lots.length&&f.sipAmount!==0&&!(+f.sipAmount>0)).length;
   const real=((1+F.Rb/100)/(1+F.o.infl/100)-1)*100,dbl=F.Rb>0?72/F.Rb:null;
   const item=(good,t,d)=>'<div class="hc"><span class="fa '+(good===true?'f':good===false?'a':'')+'">'+(good===true?'✓':good===false?'⚠':'•')+'</span><div><b>'+t+'</b><div class="muted" style="font-size:12.5px">'+d+'</div></div></div>';
   let h=secH('ಹಣಕಾಸು ಆರೋಗ್ಯ · ಪರಿಶೀಲನೆ ಪಟ್ಟಿ');
@@ -1934,7 +1968,7 @@ const TV_NUM={tvSip:['sip',100,1e7],tvYrs:['yrs',1,50],tvRate:['rate',0,40],tvSt
 const TV_IDS={};Object.keys(TV_NUM).forEach(k=>{TV_IDS[k]=TV_NUM[k][0];});
 function tvS(){
   if(UI.tvS)return UI.tvS;
-  let sip=0;S.funds.forEach(f=>{if(!(f.lots||[]).length)return;const l=f.lots.slice().sort((a,b)=>a.date<b.date?-1:1);sip+=f.sipAmount>0?f.sipAmount:l[l.length-1].amount;});
+  let sip=0;S.funds.forEach(f=>{if(!(f.lots||[]).length||f.sipAmount===0)return;const l=f.lots.slice().sort((a,b)=>a.date<b.date?-1:1);sip+=f.sipAmount>0?f.sipAmount:l[l.length-1].amount;});
   const r={sip:Math.round(sip)||5000,yrs:10,rate:futS().ret,step:0,wd:0};
   try{const j=JSON.parse(localStorage.getItem('sip_tvm')||'null');if(j&&typeof j==='object')Object.keys(TV_NUM).forEach(id=>{const k=TV_NUM[id][0],x=+j[k];if(j[k]!=null&&isFinite(x)&&x>=TV_NUM[id][1]&&x<=TV_NUM[id][2])r[k]=x;});}catch(e){}
   UI.tvS=r;return r;
@@ -2328,11 +2362,12 @@ function monthlyView(today){
   if(!find(UI.mFund))UI.mFund=S.funds[0].id;
   const f=find(UI.mFund),inMonth=f.lots.filter(l=>l.date.slice(0,7)===ym);
   const hasLot=g=>g.lots.some(l=>l.date.slice(0,7)===ym);
-  const done=S.funds.filter(hasLot).length;
+  const actv=S.funds.filter(g=>g.sipAmount!==0||hasLot(g)),done=actv.filter(hasLot).length;
   const nv=(S.navs[f.id]||{})[date];
   let h='<p class="muted lead">ತಿಂಗಳಿಗೊಮ್ಮೆ <b>ಹೂಡಿಕೆ ಮಾಡಿದ ಮೊತ್ತ</b> ಮಾತ್ರ ಹಾಕಿ. Units = ಮೊತ್ತ ÷ ಆ ದಿನದ NAV.</p>';
   if(UI.savedM)h+='<div class="notice">'+UI.savedM+'</div>';
-  h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+MON[+ym.slice(5)-1]+' '+ym.slice(0,4)+' ಸೇರಿಸಿದ್ದು '+done+'/'+S.funds.length+'</span></div>';
+  h+='<div class="pchips"><span class="chip'+(done<actv.length?' st':'')+'">'+MON[+ym.slice(5)-1]+' '+ym.slice(0,4)+' ಸೇರಿಸಿದ್ದು '+done+'/'+actv.length+'</span></div>';
+  if(f.sipAmount===0&&!inMonth.length)h+='<div class="notice">⏸ ಈ fund ಗೆ ಇನ್ನು SIP ಇಲ್ಲ (ಇರುವ units ಹಾಗೇ ಇವೆ). ಮೊತ್ತ ಹಾಕಿ ಉಳಿಸಿದರೆ SIP ಮತ್ತೆ ಆರಂಭವಾಗುತ್ತದೆ.</div>';
   h+='<div class="dfrow"><div><label class="f" for="mDate">SIP date</label><input type="date" id="mDate" value="'+date+'" max="'+today+'"></div><div><label class="f" for="mFund">Fund · ಆಯ್ಕೆ</label><select id="mFund">'+fundOptions(f.id,hasLot)+'</select></div></div>';
   if(inMonth.length)h+='<div class="notice warn">⚠ ಈ ತಿಂಗಳು ಈಗಾಗಲೇ ಸೇರಿಸಲಾಗಿದೆ: '+inMonth.map(l=>fmtDate(l.date)+' · '+inr(l.amount,0)).join(', ')+'</div>';
   h+='<div class="grid2"><div><label class="f" for="mAmt">Invested amount ₹</label><input class="go" id="mAmt" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="5000" value="'+(inMonth.length?'':(f.sipAmount||''))+'"></div>';
@@ -2571,7 +2606,7 @@ function lotSheet(fid,lotId){
       if(odd.length){if(!window.confirm(odd.join(' ')+' ಆದರೂ ಉಳಿಸಲೇ?'))return;okd=true;}}
     const manual=units>0;if(!manual)units=C.round3(amt/nav);
     const rec={id:lot?lot.id:newId('l'),date:date,amount:amt,nav:nav,units:units};if(manual)rec.manual=true;
-    if(lot)f.lots=f.lots.map(l=>l.id===lot.id?rec:l);else{f.lots.push(rec);f.sipAmount=amt;}
+    if(lot)f.lots=f.lots.map(l=>l.id===lot.id?rec:l);else sipAuto(f,rec);
     persist(()=>Store.saveFund(f));closeSheet();render(true);toast('✓ ಉಳಿಸಲಾಯಿತು');
   };
 }
@@ -2937,17 +2972,20 @@ function fundSettingsSheet(fid){
   const f=find(fid);
   const s=openSheet('<h3>Fund settings</h3>'+
     '<label class="f" for="sName">Fund name</label><input id="sName" value="'+esc(f.name)+'">'+
-    '<label class="f" for="sSip">Usual monthly SIP amount ₹ (Monthly tab ನಲ್ಲಿ ತಾನಾಗಿ ಬರುತ್ತದೆ)</label><input id="sSip" inputmode="decimal" value="'+(f.sipAmount||'')+'">'+
+    '<label class="f" for="sSip">Usual monthly SIP amount ₹ (Monthly tab ನಲ್ಲಿ ತಾನಾಗಿ ಬರುತ್ತದೆ). ಈ ತಿಂಗಳಿಂದ ಜಾರಿ.</label><input id="sSip" inputmode="decimal" value="'+(f.sipAmount===0?'0':(f.sipAmount||''))+'">'+(f.sipAmount===0?'<div class="notice" style="margin:4px 0">⏸ ಈ fund ಗೆ ಇನ್ನು SIP ಇಲ್ಲ. ಇರುವ units ಹಾಗೇ ಇವೆ. ಮತ್ತೆ SIP ಆರಂಭಿಸಲು ಮೊತ್ತ ಹಾಕಿ.</div>':'')+'<button class="btn soft block" id="sStop" type="button" style="margin:4px 0">⏸ ಇನ್ನು ಈ fund ಗೆ SIP ಇಲ್ಲ (0)</button>'+
     '<label class="f" for="sExit">Exit load ಅವಧಿ (ದಿನ) — 0 = ಇಲ್ಲ</label><input id="sExit" inputmode="numeric" value="'+(f.exitDays==null?0:f.exitDays)+'">'+
     '<label class="f">AMFI ಜೋಡಣೆ (NAV ತಾನಾಗಿ ಬರಲು)</label><div class="notice" style="margin:4px 0">'+(f.amfi&&f.amfi.code?'✓ '+esc(f.amfi.name||'')+' ('+esc(f.amfi.code)+')'+amfiChkLine(f):'ಜೋಡಿಸಿಲ್ಲ')+'</div><button class="btn soft block" id="sAm" type="button">AMFI ಜೋಡಿಸಿ / ಬದಲಿಸಿ</button>'+
     '<div class="acts"><button class="btn ghost" id="sNo">ರದ್ದು</button><button class="btn" id="sOk">ಉಳಿಸಿ</button></div><button class="btn danger block" id="sDel" style="margin-top:10px">ಈ fund ಅಳಿಸಿ</button>');
   $('#sNo',s).onclick=closeSheet;
   $('#sAm',s).onclick=()=>amfiLinkSheet(fid);
+  $('#sStop',s).onclick=()=>{$('#sSip',s).value='0';toast('ಈಗ "ಉಳಿಸಿ" ಒತ್ತಿ');};
   $('#sOk',s).onclick=()=>{
     const name=$('#sName',s).value.trim(),sip=$('#sSip',s).value.trim(),ex=C.num($('#sExit',s).value);
     if(!name)return toast('ಹೆಸರು ಹಾಕಿ');
     if(!(ex>=0))return toast('Exit load ದಿನ ಸರಿಯಾಗಿ ಹಾಕಿ');
-    f.name=name;f.sipAmount=sip===''?null:C.num(sip);f.exitDays=Math.round(ex);
+    const nsip=sip===''?null:C.num(sip);
+    if(nsip!==null&&!(nsip>=0))return toast('SIP ಮೊತ್ತ ಸರಿಯಾಗಿ ಹಾಕಿ');
+    sipSet(f,nsip);f.name=name;f.exitDays=Math.round(ex);
     persist(()=>Store.saveFund(f));closeSheet();render(true);toast('✓ ಉಳಿಸಲಾಯಿತು');
   };
   $('#sDel',s).onclick=()=>{closeSheet();confirmSheet('"'+f.name+'" ಅಳಿಸಬೇಕೇ?','ಈ fund ನ ಎಲ್ಲ SIP, NAV ಮತ್ತು XIRR ಅಳಿಯುತ್ತವೆ.','ಅಳಿಸಿ',()=>{
@@ -3020,7 +3058,7 @@ function normalize(o){
       if(!(units>0)){if(!(nav>0))throw new Error('bad');units=C.round3(amount/nav);}
       const r={id:String(l.id||newId('l')),date,amount,nav:nav>0?nav:amount/units,units};if(l.manual)r.manual=true;return r;
     });
-    return{id:String(f.id||newId('f')).replace(/[^A-Za-z0-9_-]/g,''),name:String(f.name),exitDays:f.exitDays==null?0:+f.exitDays,sipAmount:f.sipAmount==null?null:+f.sipAmount,created:f.created||(Date.now()+i),lots,amfi:f.amfi&&f.amfi.code?{code:String(f.amfi.code),name:String(f.amfi.name||'')}:null};
+    return{id:String(f.id||newId('f')).replace(/[^A-Za-z0-9_-]/g,''),name:String(f.name),exitDays:f.exitDays==null?0:+f.exitDays,sipAmount:f.sipAmount==null?null:+f.sipAmount,created:f.created||(Date.now()+i),lots,amfi:amfiKeep(f.amfi),sipHist:histKeep(f.sipHist)};
   });
   const navs={},xirr={};
   for(const fid in(o.navs||{})){const m={};for(const d in o.navs[fid]){const v=C.num(o.navs[fid][d]);if(C.parseDate(d)&&v>0)m[d]=v;}navs[fid]=m;}
@@ -3509,11 +3547,11 @@ const ACT={
     if(sure!==true&&(amt>1000000||(f.sipAmount>0&&amt>f.sipAmount*5)))return confirmSheet('ಖಚಿತವೇ?',inr(amt)+' ಸಾಮಾನ್ಯ SIP ಗಿಂತ ತುಂಬಾ ಹೆಚ್ಚು.','ಹೌದು, ಸರಿ',()=>ACT.saveMonthly(true));
     const go=()=>{
       const lot={id:newId('l'),date:date,amount:amt,nav:nav,units:C.round3(amt/nav)};
-      f.lots.push(lot);f.sipAmount=amt;persist(()=>Store.saveFund(f));
+      sipAuto(f,lot);persist(()=>Store.saveFund(f));
       if((S.navs[f.id]||{})[date]==null){setNavLocal(f.id,date,nav,null);persist(()=>Store.setNav(f.id,date,nav,null));}
       const ym=date.slice(0,7);
       UI.savedM='✓ <b>'+esc(f.name)+'</b> · '+fmtDate(date)+' · '+inr(amt)+' → '+num(lot.units,3)+' units';
-      const nx=nextAfter(f.id,g=>!g.lots.some(l=>l.date.slice(0,7)===ym));
+      const nx=nextAfter(f.id,g=>g.sipAmount!==0&&!g.lots.some(l=>l.date.slice(0,7)===ym));
       if(nx)UI.mFund=nx;else UI.savedM+='<br>🎉 ಈ ತಿಂಗಳ ಎಲ್ಲ funds ಆಯ್ತು';
       render(true);window.scrollTo(0,0);
     };
